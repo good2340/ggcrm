@@ -1,0 +1,117 @@
+<!-- _nav.html - 공통 하단 네비 -->
+<!-- dnav: 주간 네비 (일정/할일 페이지에서만 사용, 다른 페이지는 dnav_extra 블록 오버라이드) -->
+<style>
+.dnav{position:fixed;bottom:50px;left:0;right:0;background:white;border-top:1px solid #e5e7eb;z-index:49;padding:4px 8px;display:flex;align-items:center;gap:6px}
+.bnav{position:fixed;bottom:0;left:0;right:0;background:white;border-top:1px solid #E5E7EB;display:flex;z-index:50;height:50px}
+.bnav a{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;font-size:9px;color:#6B7280;text-decoration:none;gap:1px}
+.bnav a.active{color:#2563EB}
+.ni{font-size:18px;line-height:1}
+.nbtn{padding:3px 10px;font-size:12px;font-weight:700;border-radius:8px;border:none;cursor:pointer}
+.nbtn.on{background:#2563EB;color:white}
+.nbtn:not(.on){background:#E5E7EB;color:#6B7280}
+.menu-popup{display:none;position:fixed;bottom:100px;left:50%;transform:translateX(-50%);background:white;border-radius:12px;box-shadow:0 4px 20px rgba(0,0,0,.15);z-index:100;padding:8px;min-width:200px}
+.menu-popup.open{display:block}
+.menu-overlay{display:none;position:fixed;inset:0;z-index:99}
+.menu-overlay.open{display:block}
+.menu-item{display:block;padding:10px 16px;font-size:14px;color:#111;text-decoration:none;border-radius:8px}
+.menu-item:hover{background:#F3F4F6}
+</style>
+
+<!-- 씽크 팝업 -->
+<div class="menu-overlay" id="syncOverlay" onclick="closeSyncMenu()"></div>
+<div class="menu-popup" id="syncPopup">
+<a class="menu-item" href="javascript:void(0)" onclick="doSync('full')">🔄 전체연동</a>
+<a class="menu-item" href="javascript:void(0)" onclick="doSync('incr')">⚡ 변동연동</a>
+<hr style="margin:4px 0;border:none;border-top:1px solid #F0F0F0">
+<a class="menu-item" href="javascript:void(0)" onclick="doSync('clear')" style="color:#E11D48">🗑️ 전체초기화 (계정외)</a>
+<a class="menu-item" href="javascript:void(0)" onclick="doSync('clear_all')" style="color:#E11D48">⚠️ 계정초기화</a>
+</div>
+
+<!-- 메뉴 팝업 -->
+<div class="menu-overlay" id="menuOverlay" onclick="closeMenu()"></div>
+<div class="menu-popup" id="menuPopup">
+<a class="menu-item" href="https://comm.synology.me/menu.php" target="_blank">🖥️ 메뉴</a>
+<a class="menu-item" href="https://comm.synology.me/katalk.php" target="_blank">💬 카톡</a>
+</div>
+
+<!-- 위 2단: 주간 네비 (홈에서만 사용) -->
+<div class="dnav" id="dnavBar" style="display:none">
+<button class="nbtn" id="nb0" onclick="navGo(-1)">전주</button>
+<button class="nbtn on" id="nb1" onclick="navGo(0)">금주</button>
+<button class="nbtn" id="nb2" onclick="navGo(1)">익주</button>
+<span style="font-size:10px;color:#9CA3AF;margin-left:2px" id="ndlabel"></span>
+<div style="margin-left:auto;display:flex;gap:3px">
+<button onclick="location.href='/input/event'" style="font-size:11px;background:#ECFDF5;color:#059669;font-weight:700;padding:2px 7px;border:none;border-radius:8px;cursor:pointer">+일정</button>
+<button onclick="location.href='/input/task'" style="font-size:11px;background:#FFF1F2;color:#E11D48;font-weight:700;padding:2px 7px;border:none;border-radius:8px;cursor:pointer">+할일</button>
+<button onclick="location.href='https://comm.synology.me/calendar_direct.php'" style="font-size:11px;background:#F3E8FF;color:#7C3AED;font-weight:700;padding:2px 7px;border:none;border-radius:8px;cursor:pointer">+메모</button>
+</div>
+</div>
+
+<!-- 최하단 탭바 -->
+<div class="bnav">
+<a href="/" id="nav-home"><span class="ni">🏠</span><span>홈</span></a>
+<a href="/search" id="nav-search"><span class="ni">🔍</span><span>검색</span></a>
+<a href="/input" id="nav-input"><span class="ni">✏️</span><span>등록</span></a>
+<a href="javascript:void(0)" onclick="toggleMenu()" id="nav-menu"><span class="ni">☰</span><span>메뉴</span></a>
+<a href="/tasks" id="nav-tasks"><span class="ni">✅</span><span>할일</span></a>
+<a href="/email" id="nav-email"><span class="ni">✉️</span><span>메일</span></a>
+<a href="/contacts" id="nav-contacts"><span class="ni">👥</span><span>주소록</span></a>
+<a href="javascript:void(0)" onclick="toggleSync()" id="nav-sync"><span class="ni">🔄</span><span>씽크</span></a>
+</div>
+
+<script>
+/* ── 공통 네비 JS ── */
+(function(){
+  // 현재 페이지 active 표시
+  const path=location.pathname;
+  const map={'/':'nav-home','/search':'nav-search','/input':'nav-input',
+             '/tasks':'nav-tasks','/email':'nav-email','/contacts':'nav-contacts'};
+  const activeId=map[path]||map[path.split('/')[1]];
+  if(activeId){const a=document.getElementById(activeId);if(a)a.classList.add('active');}
+
+  // 홈이면 dnav 표시
+  if(path==='/') document.getElementById('dnavBar').style.display='flex';
+})();
+
+function toggleMenu(){document.getElementById('menuPopup').classList.toggle('open');document.getElementById('menuOverlay').classList.toggle('open');}
+function closeMenu(){document.getElementById('menuPopup').classList.remove('open');document.getElementById('menuOverlay').classList.remove('open');}
+function toggleSync(){document.getElementById('syncPopup').classList.toggle('open');document.getElementById('syncOverlay').classList.toggle('open');}
+function closeSyncMenu(){document.getElementById('syncPopup').classList.remove('open');document.getElementById('syncOverlay').classList.remove('open');}
+
+async function doSync(type){
+  closeSyncMenu();
+  const ni=document.querySelector('#nav-sync .ni');
+  if(ni) ni.textContent='⏳';
+  try{
+    const r=await fetch('/sync/'+type);
+    const d=await r.json();
+    if(ni) ni.textContent=d.ok?'✅':'❌';
+    setTimeout(()=>{if(ni) ni.textContent='🔄';},2000);
+    if(typeof loadEv==='function') loadEv();
+    if(typeof loadMl==='function') loadMl();
+  }catch(e){
+    if(ni) ni.textContent='❌';
+    setTimeout(()=>{if(ni) ni.textContent='🔄';},2000);
+  }
+}
+
+/* 주간 네비 (홈전용) */
+function weekDatesNav(o){
+  const today=new Date();const dow=today.getDay()||7;
+  const mon=new Date(today);mon.setDate(today.getDate()-(dow-1)+(o*7));
+  const dates=[];for(let i=0;i<7;i++){const d=new Date(mon);d.setDate(mon.getDate()+i);dates.push(d);}
+  return dates;
+}
+function dlNav(o){const ds=weekDatesNav(o);return (ds[0].getMonth()+1)+'/'+ds[0].getDate()+' ~ '+(ds[6].getMonth()+1)+'/'+ds[6].getDate();}
+function navGo(o){
+  // window._navOff=o;
+  if(typeof off!=='undefined') off=o;
+  ['nb0','nb1','nb2'].forEach((id,i)=>document.getElementById(id).classList.toggle('on',i-1===o));
+  const nl=document.getElementById('ndlabel');if(nl)nl.textContent=dlNav(o);
+  //if(typeof loadEv==='function') loadEv(o);
+  if(typeof loadEv==='function') loadEv();
+}
+window._navOff=0;
+if(location.pathname==='/'){document.getElementById('ndlabel').textContent=dlNav(0);}
+</script>
+<!-- v1.0.0 (2026-06-06) pd_nav.html 신설 - 공통 하단 네비 분리 -->

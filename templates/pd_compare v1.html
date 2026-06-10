@@ -1,0 +1,169 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>PD 비교</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:sans-serif;background:#f0f4f8;font-size:12px;padding:8px}
+.hd{display:flex;align-items:center;justify-content:space-between;margin-bottom:8px}
+.card{background:white;border-radius:12px;box-shadow:0 1px 3px rgba(0,0,0,.07);overflow:hidden;margin-bottom:8px}
+.card-hd{padding:7px 12px;background:#F9FAFB;font-size:11px;font-weight:700;color:#6B7280;border-bottom:1px solid #f0f0f0}
+.tbl{border-collapse:collapse;width:100%}
+.tbl th,.tbl td{border:1px solid #E5E7EB;padding:5px 7px;vertical-align:top;font-size:11px}
+.tbl th{background:#F9FAFB;font-weight:700;color:#374151;white-space:nowrap}
+.col-fixed{position:sticky;left:0;background:#F3F4F6;z-index:3;min-width:44px;font-weight:700}
+.col-merged{background:#DCFCE7;min-width:100px}
+.tbl td{cursor:pointer;transition:background .15s}
+.tbl td:hover{background:#EDE9FE}
+.scroll-wrap{overflow-x:auto}
+.btn-row{display:flex;gap:6px;padding:10px}
+.btn{flex:1;padding:8px;border:none;border-radius:8px;font-size:12px;font-weight:700;cursor:pointer;color:white}
+.btn-purple{background:#8B5CF6}
+.btn-green{background:#059669}
+.btn-red{background:#E11D48}
+.btn-gray{background:#9CA3AF}
+</style>
+</head>
+<body>
+<div class="hd">
+  <button onclick="window.close()" style="color:#6B7280;font-size:13px;background:none;border:none;cursor:pointer">✕ 닫기</button>
+  <span style="font-weight:700">
+    {% if mode=='merge' %}🔀 병합{% elif mode=='delete' %}🗑️ 삭제{% elif mode=='share' %}📤 공유{% endif %}
+  </span>
+  <span style="width:40px"></span>
+</div>
+
+<div class="card">
+  <div class="card-hd">
+    {% if mode=='merge' %}대상 셀 클릭 → 대체/추가로 병합본 구성{% elif mode=='delete' %}아래 연락처를 삭제합니다{% elif mode=='share' %}기준 대상 선택 후 공유 항목 클릭{% endif %}
+  </div>
+  <div class="scroll-wrap">
+    <table class="tbl">
+      <thead>
+        <tr>
+          <th class="col-fixed">항목</th>
+          {% if mode=='merge' %}<th class="col-merged">병합본</th>{% endif %}
+          {% for c in contacts %}<th>대상{{ loop.index }}<br><span style="font-weight:400;color:#6B7280">{{ c.name }}</span></th>{% endfor %}
+        </tr>
+      </thead>
+      <tbody id="tBody"></tbody>
+    </table>
+  </div>
+</div>
+
+<div class="btn-row">
+  {% if mode=='merge' %}
+  <button class="btn btn-purple" onclick="executeMerge()">🔀 병합 실행</button>
+  <button class="btn btn-gray" onclick="window.close()">취소</button>
+  {% elif mode=='delete' %}
+  <button class="btn btn-red" onclick="executeDelete()">🗑️ 삭제 실행</button>
+  <button class="btn btn-gray" onclick="window.close()">취소</button>
+  {% elif mode=='share' %}
+  <button class="btn btn-green" onclick="executeShare()">📤 공유 실행</button>
+  <button class="btn btn-gray" onclick="window.close()">취소</button>
+  {% endif %}
+</div>
+
+<script>
+const contacts = {{ contacts | tojson }};
+const mode = '{{ mode }}';
+const fields = [
+  {key:'name',label:'이름'},
+  {key:'company',label:'회사'},
+  {key:'phones',label:'전화',fmt:arr=>(arr||[]).join('<br>')},
+  {key:'emails',label:'메일',fmt:arr=>(arr||[]).join('<br>')},
+  {key:'addresses',label:'주소'},
+  {key:'memo',label:'메모'},
+];
+
+const mergedData = contacts[0] ? {
+  name:contacts[0].name||'',company:contacts[0].company||'',
+  phones:[...(contacts[0].phones||[])],emails:[...(contacts[0].emails||[])],
+  addresses:contacts[0].addresses||'',memo:contacts[0].memo||''
+} : {};
+
+function getVal(c,f){ return f.fmt?f.fmt(c[f.key]):((c[f.key]||'')); }
+function getMergedVal(f){
+  if(f.key==='phones') return (mergedData.phones||[]).join('<br>');
+  if(f.key==='emails') return (mergedData.emails||[]).join('<br>');
+  return mergedData[f.key]||'';
+}
+
+function renderTable(){
+  const tbody=document.getElementById('tBody');
+  let html='';
+  fields.forEach(f=>{
+    const vals=contacts.map(c=>getVal(c,f));
+    const allSame=vals.every(v=>v===vals[0])&&vals[0];
+    html+=`<tr><th class="col-fixed">${f.label}${allSame?' ✓':''}</th>`;
+    if(mode==='merge') html+=`<td id="m_${f.key}" class="col-merged" style="white-space:pre-wrap">${getMergedVal(f)||'-'}</td>`;
+    vals.forEach((v,i)=>{ html+=`<td onclick="showPopup(event,'${f.key}',${i})" style="white-space:pre-wrap">${v||'-'}</td>`; });
+    html+='</tr>';
+  });
+  tbody.innerHTML=html;
+}
+
+// 팝업
+let pKey='',pIdx=0;
+const popup=document.createElement('div');
+popup.style.cssText='position:fixed;background:white;border:1px solid #E5E7EB;border-radius:8px;box-shadow:0 4px 12px rgba(0,0,0,.15);z-index:200;padding:4px;display:none;min-width:100px';
+document.body.appendChild(popup);
+
+function showPopup(e,key,idx){
+  if(mode==='delete')return;
+  pKey=key;pIdx=idx;
+  popup.innerHTML=`
+    <button onclick="applyCell('replace')" style="display:block;width:100%;text-align:left;padding:6px 10px;font-size:11px;font-weight:700;color:#1d4ed8;background:none;border:none;cursor:pointer;border-radius:6px">🔄 대체</button>
+    <button onclick="applyCell('add')" style="display:block;width:100%;text-align:left;padding:6px 10px;font-size:11px;font-weight:700;color:#059669;background:none;border:none;cursor:pointer;border-radius:6px">➕ 추가</button>`;
+  popup.style.display='block';
+  popup.style.left=Math.min(e.clientX,window.innerWidth-120)+'px';
+  popup.style.top=(e.clientY+4)+'px';
+  e.stopPropagation();
+}
+
+function applyCell(action){
+  const c=contacts[pIdx];
+  if(action==='replace'){
+    if(pKey==='phones') mergedData.phones=[...(c.phones||[])];
+    else if(pKey==='emails') mergedData.emails=[...(c.emails||[])];
+    else mergedData[pKey]=c[pKey]||'';
+  } else {
+    if(pKey==='phones') mergedData.phones=[...mergedData.phones,...(c.phones||[])];
+    else if(pKey==='emails') mergedData.emails=[...mergedData.emails,...(c.emails||[])];
+    else mergedData[pKey]=(mergedData[pKey]?mergedData[pKey]+' / ':(c[pKey]||''));
+  }
+  const cell=document.getElementById('m_'+pKey);
+  if(cell) cell.innerHTML=getMergedVal(fields.find(f=>f.key===pKey))||'-';
+  popup.style.display='none';
+}
+document.addEventListener('click',()=>popup.style.display='none');
+
+async function executeMerge(){
+  if(!confirm('병합을 실행할까요?')) return;
+  const r=await fetch('/reg/contact/merge',{method:'POST',headers:{'Content-Type':'application/json'},
+    body:JSON.stringify({keep_id:contacts[0].contact_id,delete_ids:contacts.slice(1).map(c=>c.contact_id),merged_data:mergedData})});
+  const d=await r.json();
+  d.ok?alert('✅ 병합 완료'):alert('❌ '+d.error);
+  if(d.ok) window.close();
+}
+
+async function executeDelete(){
+  if(!confirm('삭제할까요?')) return;
+  const r=await fetch('/reg/contact/delete',{method:'POST',headers:{'Content-Type':'application/json'},
+    body:JSON.stringify({ids:contacts.map(c=>c.contact_id)})});
+  const d=await r.json();
+  d.ok?alert('✅ 삭제 완료'):alert('❌ '+d.error);
+  if(d.ok) window.close();
+}
+
+async function executeShare(){
+  alert('공유 기능 구현 중');
+}
+
+renderTable();
+</script>
+</body>
+</html>
+<!-- v1.0.0 (2026-06-06) pd_compare.html 신설 -->

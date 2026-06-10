@@ -1,0 +1,261 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>할일 상세</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/flatpickr/dist/flatpickr.min.css">
+<script src="https://cdn.jsdelivr.net/npm/flatpickr"></script>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:sans-serif;background:#f0f4f8;padding-bottom:120px}
+.card{background:white;margin:8px;border-radius:12px;box-shadow:0 1px 4px rgba(0,0,0,.08);overflow:hidden}
+.card-hd{padding:8px 12px;background:#F9FAFB;font-size:11px;font-weight:700;color:#6B7280;border-bottom:1px solid #f0f0f0;display:flex;align-items:center;gap:6px}
+.field{padding:7px 12px;border-bottom:1px solid #f5f5f5;display:flex;align-items:flex-start;gap:8px}
+.field:last-child{border-bottom:none}
+.flbl{font-size:11px;color:#9CA3AF;flex-shrink:0;width:52px;padding-top:3px}
+.fval{font-size:13px;color:#111;flex:1}
+.finp{font-size:13px;color:#111;flex:1;border:none;outline:none;background:transparent;width:100%}
+.finp:focus{border-bottom:1px solid #2563EB}
+.ftxt{font-size:12px;color:#111;flex:1;border:none;outline:none;background:transparent;width:100%;resize:none;min-height:80px}
+.ftxt:focus{border-bottom:1px solid #2563EB}
+.badge{font-size:10px;padding:1px 6px;border-radius:4px;font-weight:700}
+.badge-yellow{background:#FEF3C7;color:#92400E}
+.badge-green{background:#ECFDF5;color:#059669}
+.badge-gray{background:#F3F4F6;color:#6B7280}
+.badge-purple{background:#F3E8FF;color:#7C3AED}
+.btn-row{display:flex;gap:8px;padding:12px}
+.btn{flex:1;padding:9px;border-radius:8px;border:none;cursor:pointer;font-size:13px;font-weight:700}
+.btn-done{background:#ECFDF5;color:#059669}
+.btn-done.active{background:#059669;color:white}
+.btn-del{background:#FFF1F2;color:#E11D48}
+.back-btn{display:inline-flex;align-items:center;gap:4px;font-size:12px;color:#6B7280;text-decoration:none;padding:8px 12px}
+.dt-btn{font-size:12px;color:#92400E;cursor:pointer;border:none;background:#FEF3C7;padding:2px 8px;border-radius:4px;font-weight:700}
+.sel-wrap{display:flex;flex-wrap:wrap;gap:4px;flex:1}
+.sel-btn{font-size:10px;padding:2px 7px;border-radius:4px;border:1px solid #D1D5DB;cursor:pointer;background:white;color:#374151}
+.sel-btn.on{background:#2563EB;color:white;border-color:#2563EB}
+</style>
+</head>
+<body>
+<div style="max-width:500px;margin:0 auto">
+
+<div style="display:flex;align-items:center;justify-content:space-between;padding:6px 8px">
+  <a href="/" class="back-btn">← 홈</a>
+  <span style="font-size:11px;color:#9CA3AF">할일 상세</span>
+  <span style="width:60px"></span>
+</div>
+
+<div class="card">
+  <div class="card-hd">
+    ✅ 할일
+    {% if task.recurrence_rule %}<span class="badge badge-purple">반복</span>{% endif %}
+    <input type="checkbox" id="doneCheck" {% if task.status == 'completed' %}checked{% endif %} onchange="togDone(this)" style="width:16px;height:16px;cursor:pointer"> <label for="doneCheck" style="font-size:11px;color:#059669;cursor:pointer">완료</label>
+  </div>
+
+  <div class="field">
+    <span class="flbl">제목</span>
+    <input class="finp" id="f-title" value="{{ task.title or '' }}" onblur="save('title',this.value)">
+  </div>
+
+  <div class="field">
+    <span class="flbl">마감일</span>
+    <button class="dt-btn" id="f-due" onclick="pickDue()">{{ task.due_date or '날짜 없음' }}</button>
+  </div>
+
+  <div class="field">
+    <span class="flbl">메모</span>
+    <div style="flex:1">
+      <div id="f-notes-view" style="font-size:12px;color:#111;white-space:pre-wrap;word-break:break-all;line-height:1.6;min-height:40px"></div>
+      <textarea id="f-notes" style="display:none;font-size:12px;color:#111;width:100%;border:1px solid #D1D5DB;border-radius:6px;padding:4px;resize:none;min-height:80px;outline:none" onblur="endEditNotes()">{{ task.notes or '' }}</textarea>
+      <button onclick="startEditNotes()" style="font-size:10px;color:#6B7280;background:none;border:none;cursor:pointer;padding:2px 0;margin-top:2px">✏️ 수정</button>
+    </div>
+  </div>
+
+  {% if task.recurrence_rule %}
+  <div class="field">
+    <span class="flbl">반복</span>
+    <span class="fval badge badge-purple">{{ task.recurrence_rule }}</span>
+  </div>
+  {% endif %}
+
+  <div class="field">
+    <span class="flbl">리마인더</span>
+    <select class="finp" id="f-reminder" onchange="save('reminder',this.value)">
+      <option value="0">없음</option>
+      <option value="10" selected>10분 전</option>
+      <option value="30">30분 전</option>
+      <option value="60">1시간 전</option>
+      <option value="1440">1일 전</option>
+    </select>
+  </div>
+
+  <div class="field">
+    <span class="flbl">계정</span>
+    <select class="finp" id="f-account" onchange="updateLists()">
+      {% for a in accounts %}
+      <option value="{{ a.email }}" {% if a.email == task.account_email %}selected{% endif %}>{{ a.email.split('@')[0] }}</option>
+      {% endfor %}
+    </select>
+  </div>
+
+  <div class="field">
+    <span class="flbl">목록</span>
+    <select class="finp" id="f-list">
+      {% for l in task_lists %}
+      {% if l.account_email == task.account_email %}
+      <option value="{{ l.list_id }}" {% if l.list_id == task.list_id %}selected{% endif %}>{{ l.name }}</option>
+      {% endif %}
+      {% endfor %}
+    </select>
+  </div>
+</div>
+
+<div class="btn-row">
+  {% if mode == 'new' %}
+  <button class="btn btn-cancel" style="background:#F3F4F6;color:#6B7280" onclick="goBack()">취소</button>
+  <button class="btn btn-save" style="background:#2563EB;color:white" onclick="saveNew()">💾 저장</button>
+  {% else %}
+  <button class="btn btn-done" onclick="goBack()">✓ 작업완료</button>
+  <button class="btn btn-del" onclick="delTask()">🗑️ 삭제</button>
+  {% endif %}
+</div>
+
+</div>
+{% include 'pd_nav.html' %}
+
+<script>
+function renderNotes(txt){
+    const v=document.getElementById('f-notes-view');
+    if(!v) return;
+    v.innerHTML=txt.replace(/\\n/g,'<br>')
+        .replace(/(https?:\/\/[^\s<]+)/g,'<a href="$1" target="_blank" style="color:#2563EB;text-decoration:underline">$1</a>')
+        .replace(/([\w._%+\-]+@[\w.\-]+\.[a-zA-Z]{2,4})/g,'<a href="mailto:$1" style="color:#7C3AED">$1</a>')
+        .replace(/(01[016789][-\s]?\d{3,4}[-\s]?\d{4}|070[-\s]?\d{4}[-\s]?\d{4}|02[-\s]?\d{3,4}[-\s]?\d{4}|0[3-6]\d[-\s]?\d{3,4}[-\s]?\d{4}|1[5-9]\d{2}[-\s]?\d{4})/g,'<a href="tel:$1" style="color:#059669">$1</a>');
+}
+function startEditNotes(){
+    const ta=document.getElementById('f-notes');
+    const v=document.getElementById('f-notes-view');
+    if(ta.style.display==='none'||ta.style.display===''){
+        v.style.display='none'; ta.style.display='block'; ta.focus();
+    } else {
+        const txt=ta.value;
+        renderNotes(txt);
+        ta.style.display='none'; v.style.display='block';
+        save('notes',txt);
+    }
+}
+function endEditNotes(){
+    const txt=document.getElementById('f-notes').value;
+    renderNotes(txt);
+    document.getElementById('f-notes').style.display='none';
+    document.getElementById('f-notes-view').style.display='block';
+    save('notes',txt);
+}
+function goBack(){
+    const ref=document.referrer||'';
+    if(ref.includes('/reg')) history.back();
+    else if(ref.includes('/search')||ref.includes('/project')||ref.includes('/tasks')) location.href=ref;
+    else location.href='/';
+}
+
+document.addEventListener('DOMContentLoaded',function(){
+    const p=new URLSearchParams(location.search);
+    if(p.get('title')) document.getElementById('f-title').value=p.get('title');
+    if(p.get('memo')) document.getElementById('f-notes').value=p.get('memo');
+    if(p.get('date')) document.getElementById('f-due').textContent=p.get('date');
+    const txt=document.getElementById('f-notes').value;
+    renderNotes(txt);
+    document.getElementById('f-notes-view').style.display='block';
+});
+
+function addCancelBtn(fp){
+  const btn=document.createElement('button');
+  btn.textContent='✕ 취소';
+  btn.style.cssText='width:100%;padding:6px;margin-top:4px;border:1px solid #D1D5DB;border-radius:6px;background:white;color:#6B7280;cursor:pointer;font-size:12px;font-weight:700';
+  btn.onclick=(e)=>{e.preventDefault();fp.close();};
+  fp.calendarContainer.appendChild(btn);
+}
+const TASK_ID = '{{ task.task_id }}';
+let curAcct = '{{ task.account_email }}' || 'good2340@gmail.com';
+let curList = '{{ task.list_id }}' || '';
+let isDone = {{ 'true' if task.status == 'completed' else 'false' }};
+const allLists = {{ task_lists | tojson }};
+
+async function save(field, value){
+  await fetch('/tasks/update',{method:'POST',headers:{'Content-Type':'application/json'},
+    body:JSON.stringify({task_id:TASK_ID,[field]:value})});
+}
+
+function pickDue(){
+  const el=document.getElementById('f-due');
+  const cur=el.textContent.trim();
+  const inp=document.createElement('input');
+  inp.style='position:fixed;opacity:0;width:1px;top:200px;left:'+Math.floor(window.innerWidth/2)+'px';
+  document.body.appendChild(inp);
+  flatpickr(inp,{enableTime:true,dateFormat:'Y-m-d H:i',time_24hr:true,minuteIncrement:15,
+    defaultDate:(cur&&cur!=='날짜 없음')?cur:new Date(),
+    onReady(_,__,fp){addCancelBtn(fp)},onClose(ds){
+      inp.remove();if(!ds.length)return;
+      const d=ds[0];
+      const nd=d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
+      const nt=String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0');
+      el.textContent=nd+' '+nt;
+      save('due_date', nd);
+    }
+  }).open();
+}
+
+function updateLists(){
+  const email=document.getElementById('f-account').value;
+  const sel=document.getElementById('f-list');
+  sel.innerHTML='';
+  allLists.filter(l=>l.account_email===email).forEach(l=>{
+    const o=document.createElement('option');
+    o.value=l.list_id; o.textContent=l.name;
+    sel.appendChild(o);
+  });
+  save('account_email', email);
+}
+
+async function togDone(el){
+  const done=el.checked;
+  await fetch('/tasks/toggle',{method:'POST',headers:{'Content-Type':'application/json'},
+    body:JSON.stringify({task_id:TASK_ID,status:done?'completed':'needsAction'})});
+}
+async function saveNew(){
+  const title=document.getElementById('f-title').value.trim();
+  if(!title){alert('제목을 입력해 주세요.');return;}
+  const dueTxt=document.getElementById('f-due').textContent.trim().split(' ')[0];
+  const r=await fetch('/tasks/create',{method:'POST',headers:{'Content-Type':'application/json'},
+    body:JSON.stringify({
+      title,due_date:dueTxt,
+      notes:document.getElementById('f-notes').value,
+      account_email:document.getElementById('f-account').value,list_id:document.getElementById('f-list').value
+    })});
+  const d=await r.json();
+  if(d.ok){
+    const ref=document.referrer||'';
+    if(ref.includes('/reg')) history.back();
+    else if(ref.includes('/search')||ref.includes('/project')||ref.includes('/tasks')) location.href=ref;
+    else location.href='/';
+  }
+  else alert('저장 오류');
+}
+async function toggleDone(){
+  isDone=!isDone;
+  await fetch('/tasks/toggle',{method:'POST',headers:{'Content-Type':'application/json'},
+    body:JSON.stringify({task_id:TASK_ID,status:isDone?'completed':'needsAction'})});
+  location.href='/';
+}
+
+async function delTask(){
+  if(!confirm('삭제할까요?'))return;
+  await fetch('/tasks/delete',{method:'POST',headers:{'Content-Type':'application/json'},
+    body:JSON.stringify({task_id:TASK_ID})});
+  location.href='/';
+}
+</script>
+</body>
+</html>
+<!-- v1.0.0 (2026-06-06) pd_tasks.html 신설 -->
+<!-- v1.0.1 (2026-06-06) 계정/목록선택, 시간포함, 반복, 리마인더, 완료→홈 -->

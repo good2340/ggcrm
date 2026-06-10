@@ -1,0 +1,355 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>주소록</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:sans-serif;background:#f0f4f8;padding-bottom:120px}
+.hd{background:white;padding:6px 8px;border-bottom:1px solid #e5e7eb;position:sticky;top:0;z-index:10}
+.tabs{display:flex;gap:4px;flex-wrap:wrap;margin-bottom:5px}
+.tab{font-size:11px;padding:2px 7px;border-radius:6px;border:1px solid #D1D5DB;cursor:pointer;background:white;color:#374151}
+.tab.on{background:#2563EB;color:white;border-color:#2563EB}
+.sort-row{display:flex;gap:4px;align-items:center}
+.sort-btn{font-size:11px;padding:2px 7px;border-radius:6px;border:1px solid #D1D5DB;cursor:pointer;background:white;color:#374151}
+.sort-btn.on{background:#7C3AED;color:white;border-color:#7C3AED}
+.search-inp{flex:1;font-size:12px;padding:3px 8px;border:1px solid #D1D5DB;border-radius:6px;outline:none}
+.group-hd{display:flex;align-items:center;gap:6px;padding:5px 10px;background:#F3F4F6;border-top:1px solid #e5e7eb;cursor:pointer;font-size:12px;font-weight:700;color:#374151;user-select:none}
+.group-hd:hover{background:#E5E7EB}
+.contact-row{display:flex;align-items:center;gap:4px;padding:4px 8px;border-bottom:1px solid #f5f5f5;font-size:11px;background:white}
+.contact-row.checked{background:#EFF6FF}
+.cn{font-size:12px;font-weight:700;color:#111;width:20%;flex-shrink:0;cursor:pointer;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.cn:hover{color:#2563EB}
+.cc{font-size:11px;color:#6B7280;width:22%;flex-shrink:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.cp{font-size:11px;color:#059669;width:22%;flex-shrink:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.cm{font-size:11px;color:#7C3AED;flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.bottom-bar{position:fixed;bottom:50px;left:0;right:0;background:white;border-top:1px solid #e5e7eb;padding:5px 8px;display:flex;gap:3px;z-index:20}
+.bb{flex:1;padding:5px 2px;font-size:11px;font-weight:700;border:none;border-radius:8px;cursor:pointer;color:white}
+</style>
+</head>
+<body>
+<div style="max-width:500px;margin:0 auto">
+
+<div class="hd">
+  <div class="tabs" id="acctTabs"></div>
+  <div class="sort-row">
+    <input type="text" class="search-inp" id="searchInp" placeholder="이름/회사/전화 검색..." oninput="render()">
+    <button class="sort-btn on" id="sortGroup" onclick="setSort('group')">그룹별</button>
+    <button class="sort-btn" id="sortName" onclick="setSort('name')">이름별</button>
+  </div>
+</div>
+
+<div id="listWrap"></div>
+</div>
+
+<div class="bottom-bar">
+  <button class="bb" style="background:#8B5CF6" onclick="doAction('dup')">🔍 중복</button>
+  <button class="bb" style="background:#2563EB" onclick="doAction('merge')">🔀 병합</button>
+  <button class="bb" style="background:#059669" onclick="doAction('share')">📤 공유</button>
+  <button class="bb" style="background:#E11D48" onclick="doAction('delete')">🗑️ 삭제</button>
+  <button class="bb" style="background:#92400E" onclick="doAction('download')">💾 다운▾</button>
+  <button class="bb" style="background:#0EA5E9" onclick="doAction('chacct')">🔀 계정변경</button>
+</div>
+
+<!-- 다운로드 팝업 -->
+<div id="dlOverlay" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,.4);z-index:100" onclick="closeDl()"></div>
+<div id="dlPopup" style="display:none;position:fixed;bottom:120px;left:50%;transform:translateX(-50%);background:white;border-radius:12px;box-shadow:0 4px 20px rgba(0,0,0,.2);z-index:101;padding:8px;min-width:180px">
+  <button onclick="dlDb();closeDl()" style="display:block;width:100%;text-align:left;padding:10px 14px;font-size:13px;border:none;background:none;cursor:pointer;border-radius:8px">🗄️ DB 다운로드</button>
+  <button onclick="dlGoogle();closeDl()" style="display:block;width:100%;text-align:left;padding:10px 14px;font-size:13px;border:none;background:none;cursor:pointer;border-radius:8px">☁️ 구글 다운로드</button>
+</div>
+<!-- 계정변경 팝업 -->
+<div id="chacctOverlay" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,.4);z-index:100" onclick="closeChAcct()"></div>
+<div id="chacctPopup" style="display:none;position:fixed;bottom:120px;left:50%;transform:translateX(-50%);background:white;border-radius:12px;box-shadow:0 4px 20px rgba(0,0,0,.2);z-index:101;padding:16px;min-width:260px">
+  <div style="font-size:13px;font-weight:700;margin-bottom:10px">계정/그룹 변경</div>
+  <div style="margin-bottom:8px">
+    <label style="font-size:11px;color:#6B7280">계정</label>
+    <select id="chAcctSel" style="display:block;width:100%;padding:4px 6px;border:1px solid #D1D5DB;border-radius:6px;font-size:12px;margin-top:2px">
+      <option value="">-- 변경안함 --</option>
+    </select>
+  </div>
+  <div style="margin-bottom:12px">
+    <label style="font-size:11px;color:#6B7280">그룹</label>
+    <select id="chGroupSel" style="display:block;width:100%;padding:4px 6px;border:1px solid #D1D5DB;border-radius:6px;font-size:12px;margin-top:2px">
+      <option value="">-- 변경안함 --</option>
+    </select>
+  </div>
+  <div style="display:flex;gap:8px">
+    <button onclick="closeChAcct()" style="flex:1;padding:8px;border:1px solid #D1D5DB;border-radius:8px;background:white;cursor:pointer;font-size:12px">취소</button>
+    <button onclick="execChAcct()" style="flex:1;padding:8px;border:none;border-radius:8px;background:#0EA5E9;color:white;cursor:pointer;font-size:12px;font-weight:700">변경</button>
+  </div>
+</div>
+{% include 'pd_nav.html' %}
+
+<script>
+const allContacts = {{ contacts | tojson }};
+const allGroups = {{ groups | tojson }};
+const allAccounts = {{ accounts | tojson }};
+const totalCount = {{ total }};
+let curAcct = sessionStorage.getItem('cl_acct')||'all';
+let curSort = sessionStorage.getItem('cl_sort')||'name';
+let selectedIds = new Set();
+let openGroups = new Set(JSON.parse(sessionStorage.getItem('cl_open')||'[]')); // 펼쳐진 그룹
+
+// 그룹 ID → 이름 맵
+const groupMap = {};
+allGroups.forEach(g => groupMap[g.group_id] = g.name);
+
+// 계정 탭 (총계 포함)
+const tabsEl = document.getElementById('acctTabs');
+const acctCount = {};
+allContacts.forEach(c => { acctCount[c.account_email] = (acctCount[c.account_email]||0)+1; });
+
+[{email:'all', label:'전체('+totalCount+')'},...allAccounts.map(a=>({email:a, label:a.split('@')[0]+'('+(acctCount[a]||0)+')'}))].forEach(a=>{
+    const btn=document.createElement('button');
+    btn.className='tab'+(a.email==='all'?' on':'');
+    btn.textContent=a.label;
+    btn.onclick=()=>{
+        curAcct=a.email;
+        sessionStorage.setItem('cl_acct',a.email);
+        document.querySelectorAll('.tab').forEach(b=>b.classList.remove('on'));
+        btn.classList.add('on');
+        openGroups.clear();
+        sessionStorage.setItem('cl_open','[]');
+        render();
+    };
+    tabsEl.appendChild(btn);
+});
+
+function setSort(s){
+    curSort=s;
+    sessionStorage.setItem('cl_sort',s);
+    document.getElementById('sortGroup').classList.toggle('on',s==='group');
+    document.getElementById('sortName').classList.toggle('on',s==='name');
+    openGroups.clear();
+    sessionStorage.setItem('cl_open','[]');
+    render();
+}
+
+function getFiltered(){
+    const q=document.getElementById('searchInp').value.trim().toLowerCase();
+    return allContacts.filter(c=>{
+        if(curAcct!=='all' && c.account_email!==curAcct) return false;
+        if(!q) return true;
+        return (c.name||'').toLowerCase().includes(q)||
+               (c.company||'').toLowerCase().includes(q)||
+               c.phones.some(p=>p.includes(q))||
+               c.emails.some(e=>e.toLowerCase().includes(q));
+    });
+}
+
+function makeRow(c){
+    const row=document.createElement('div');
+    row.className='contact-row'+(selectedIds.has(c.contact_id)?' checked':'');
+    const chk=document.createElement('input');
+    chk.type='checkbox'; chk.checked=selectedIds.has(c.contact_id);
+    chk.style='flex-shrink:0';
+    chk.onchange=()=>{
+        selectedIds.has(c.contact_id)?selectedIds.delete(c.contact_id):selectedIds.add(c.contact_id);
+        row.classList.toggle('checked',selectedIds.has(c.contact_id));
+    };
+    row.appendChild(chk);
+    const name=document.createElement('span'); name.className='cn'; name.textContent=c.name||'-';
+    name.onclick=()=>location.href='/contacts/'+encodeURIComponent(c.contact_id);
+    row.appendChild(name);
+    const co=document.createElement('span'); co.className='cc'; co.textContent=c.company||'';
+    row.appendChild(co);
+    const ph=document.createElement('span'); ph.className='cp'; ph.textContent=c.phones[0]||'';
+    row.appendChild(ph);
+    const em=document.createElement('span'); em.className='cm'; em.textContent=c.emails[0]||'';
+    row.appendChild(em);
+    if(curAcct==='all'){
+        const acctMap={'good2340@gmail.com':'G','center.csv@gmail.com':'C','whaseungltd@gmail.com':'W'};
+        const ab=document.createElement('span');
+        ab.style.cssText='font-size:9px;padding:1px 3px;border-radius:3px;background:#E5E7EB;color:#6B7280;flex-shrink:0';
+        ab.textContent=acctMap[c.account_email]||c.account_email.slice(0,1).toUpperCase();
+        row.appendChild(ab);
+    }
+    return row;
+}
+
+function makeGroupHd(gname, cnt, gid){
+    const hd=document.createElement('div'); hd.className='group-hd';
+    const isOpen=openGroups.has(gid);
+    hd.innerHTML=`<span>${isOpen?'▼':'▶'}</span><span style="flex:1">📁 ${gname}</span><span style="color:#9CA3AF;font-weight:400;font-size:11px">${cnt}명</span>`;
+    hd.onclick=()=>{
+        if(openGroups.has(gid)) openGroups.delete(gid);
+        else openGroups.add(gid);
+        sessionStorage.setItem('cl_open',JSON.stringify([...openGroups]));
+        render();
+    };
+    return hd;
+}
+
+function render(){
+    const contacts=getFiltered();
+    const wrap=document.getElementById('listWrap');
+    wrap.innerHTML='';
+
+    if(curSort==='name'){
+        // 자모/영문/기타 그룹
+        // 19개 초성 (쌍자음→기본자음 매핑)
+        const cho19=['ㄱ','ㄱ','ㄴ','ㄷ','ㄷ','ㄹ','ㅁ','ㅂ','ㅂ','ㅅ','ㅅ','ㅇ','ㅈ','ㅈ','ㅊ','ㅋ','ㅌ','ㅍ','ㅎ'];
+        function getJamo(ch){
+            const code=ch.charCodeAt(0);
+            if(code>=0xAC00&&code<=0xD7A3){
+                const idx=Math.floor((code-0xAC00)/588);
+                return cho19[idx];
+            }
+            return null;
+        }
+        function getGroup(name){
+            if(!name||!name.trim()) return '기타';
+            const ch=name.trim()[0];
+            const jamo=getJamo(ch);
+            if(jamo) return jamo;
+            if(/[a-zA-Z]/.test(ch)) return ch.toUpperCase();
+            return '기타';
+        }
+        const grouped={};
+        contacts.sort((a,b)=>(a.name||'').localeCompare(b.name||'','ko')).forEach(c=>{
+            const g=getGroup(c.name);
+            if(!grouped[g]) grouped[g]=[];
+            grouped[g].push(c);
+        });
+        const order=['ㄱ','ㄴ','ㄷ','ㄹ','ㅁ','ㅂ','ㅅ','ㅇ','ㅈ','ㅊ','ㅋ','ㅌ','ㅍ','ㅎ',...'ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split(''),'기타'];
+        order.forEach(g=>{
+            if(!grouped[g]||!grouped[g].length) return;
+            const hd=makeGroupHd(g, grouped[g].length, 'name_'+g);
+            wrap.appendChild(hd);
+            if(openGroups.has('name_'+g)){
+                const body=document.createElement('div');
+                grouped[g].forEach(c=>body.appendChild(makeRow(c)));
+                wrap.appendChild(body);
+            }
+        });
+    } else {
+        // 그룹별 분류 - 한 연락처가 여러 그룹에 포함
+        const grouped = {};
+        contacts.forEach(c=>{
+            const gids = c.group_ids && c.group_ids.length ? c.group_ids : ['__none__'];
+            gids.forEach(gid=>{
+                if(!grouped[gid]) grouped[gid]=[];
+                grouped[gid].push(c);
+            });
+        });
+
+        // 그룹 순서: contact_groups 순서 + 미분류
+        const orderedGids = allGroups
+            .filter(g => curAcct==='all' || g.account_email===curAcct)
+            .map(g=>g.group_id)
+            .filter(gid=>grouped[gid]);
+        if(grouped['__none__']) orderedGids.push('__none__');
+
+        orderedGids.forEach(gid=>{
+            const cts=grouped[gid];
+            if(!cts||!cts.length) return;
+            const gname=gid==='__none__'?'미분류':(groupMap[gid]||gid);
+            const hd=makeGroupHd(gname, cts.length, gid);
+            wrap.appendChild(hd);
+            if(openGroups.has(gid)){
+                const body=document.createElement('div');
+                cts.sort((a,b)=>(a.name||'').localeCompare(b.name||'','ko'));
+                cts.forEach(c=>body.appendChild(makeRow(c)));
+                wrap.appendChild(body);
+            }
+        });
+    }
+}
+
+function openAndReload(url){
+    const w=window.open(url,'_blank');
+    const timer=setInterval(()=>{
+        if(w&&w.closed){clearInterval(timer);location.reload();}
+    },500);
+}
+
+function doAction(act){
+    if(act==='dup'){
+        alert('중복분석 기능 준비 중');
+    } else if(act==='merge'){
+        if(selectedIds.size<2){alert('2개 이상 선택해주세요.');return;}
+        openAndReload('/reg/compare?mode=merge&ids='+[...selectedIds].join(','));
+    } else if(act==='share'){
+        if(!selectedIds.size){alert('선택해주세요.');return;}
+        openAndReload('/reg/compare?mode=share&ids='+[...selectedIds].join(','));
+    } else if(act==='delete'){
+        if(!selectedIds.size){alert('선택해주세요.');return;}
+        if(!confirm(selectedIds.size+'개 연락처를 삭제할까요?')) return;
+        fetch('/reg/contact/delete',{method:'POST',headers:{'Content-Type':'application/json'},
+            body:JSON.stringify({ids:[...selectedIds]})})
+        .then(r=>r.json()).then(d=>{
+            if(d.ok) location.reload();
+            else alert('❌ 오류: '+(d.error||'삭제 실패'));
+        });
+    } else if(act==='chacct'){
+        if(!selectedIds.size){alert('선택해주세요.');return;}
+        const acctSel=document.getElementById('chAcctSel');
+        acctSel.innerHTML='<option value="">-- 변경안함 --</option>';
+        allAccounts.forEach(a=>{const o=document.createElement('option');o.value=a;o.textContent=a.split('@')[0];acctSel.appendChild(o);});
+        const grpSel=document.getElementById('chGroupSel');
+        grpSel.innerHTML='<option value="">-- 변경안함 --</option>';
+        allGroups.forEach(g=>{const o=document.createElement('option');o.value=g.group_id;o.textContent=g.name;grpSel.appendChild(o);});
+        document.getElementById('chacctOverlay').style.display='block';
+        document.getElementById('chacctPopup').style.display='block';
+    } else if(act==='download'){
+        document.getElementById('dlOverlay').style.display='block';
+        document.getElementById('dlPopup').style.display='block';
+    }
+}
+
+function closeDl(){document.getElementById('dlOverlay').style.display='none';document.getElementById('dlPopup').style.display='none';}
+function closeChAcct(){document.getElementById('chacctOverlay').style.display='none';document.getElementById('chacctPopup').style.display='none';}
+
+async function execChAcct(){
+    const acct=document.getElementById('chAcctSel').value;
+    const grp=document.getElementById('chGroupSel').value;
+    if(!acct&&!grp){alert('계정 또는 그룹을 선택해주세요.');return;}
+    await Promise.all([...selectedIds].map(id=>{
+        const data={contact_id:id};
+        if(acct) data.account_email=acct;
+        if(grp) data.group_id=grp;
+        return fetch('/contacts/update',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data)});
+    }));
+    closeChAcct();
+    location.reload();
+}
+
+function dlGoogle(){
+    const params=new URLSearchParams();
+    if(curAcct!=='all') params.set('account',curAcct);
+    window.open('/contactlists/download/google?'+params.toString(),'_blank');
+}
+
+function dlDb(){
+    const contacts=getFiltered();
+    let ordered=[];
+    if(curSort==='name'){
+        contacts.sort((a,b)=>(a.name||'').localeCompare(b.name||'','ko'));
+        ordered=contacts;
+    } else {
+        const grouped={};
+        contacts.forEach(c=>{
+            const gids=c.group_ids&&c.group_ids.length?c.group_ids:['__none__'];
+            gids.forEach(gid=>{if(!grouped[gid])grouped[gid]=[];grouped[gid].push({...c,_group:groupMap[gid]||'미분류'});});
+        });
+        allGroups.forEach(g=>{if(grouped[g.group_id])grouped[g.group_id].sort((a,b)=>(a.name||'').localeCompare(b.name||'','ko')).forEach(c=>ordered.push(c));});
+        if(grouped['__none__'])grouped['__none__'].forEach(c=>ordered.push(c));
+    }
+    const rows=[['그룹','이름','회사','전화','메일','주소','영업상태','태그','최근연락','메모','계정']];
+    ordered.forEach(c=>rows.push([c._group||'',c.name||'',c.company||'',c.phones.join(' / '),c.emails.join(' / '),c.addresses||'',c.sales_status||'',c.tags||'',c.last_contact||'',c.memo||'',c.account_email||'']));
+    const csv=String.fromCharCode(0xFEFF)+rows.map(r=>r.map(v=>'"'+(v||'').replace(/"/g,'""')+'"').join(',')).join('\n');
+    const blob=new Blob([csv],{type:'text/csv;charset=utf-8'});
+    const url=URL.createObjectURL(blob);
+    const a=document.createElement('a');
+    a.href=url;a.download='주소록_'+new Date().toISOString().slice(0,10)+'.csv';
+    a.click();URL.revokeObjectURL(url);
+}
+
+document.getElementById('sortGroup').classList.toggle('on',curSort==='group');
+document.getElementById('sortName').classList.toggle('on',curSort==='name');
+render();
+</script>
+</body>
+</html>
+<!-- v1.0.0 (2026-06-09) pd_contactlists.html 신설 -->

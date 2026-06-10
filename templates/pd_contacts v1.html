@@ -1,0 +1,205 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>연락처 상세</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:sans-serif;background:#f0f4f8;padding-bottom:120px}
+.card{background:white;margin:8px;border-radius:12px;box-shadow:0 1px 4px rgba(0,0,0,.08);overflow:hidden}
+.card-hd{padding:8px 12px;background:#F9FAFB;font-size:11px;font-weight:700;color:#6B7280;border-bottom:1px solid #f0f0f0}
+.field{padding:7px 12px;border-bottom:1px solid #f5f5f5;display:flex;align-items:flex-start;gap:8px}
+.field:last-child{border-bottom:none}
+.flbl{font-size:11px;color:#9CA3AF;flex-shrink:0;width:56px;padding-top:3px}
+.finp{font-size:13px;color:#111;flex:1;border:none;outline:none;background:transparent;width:100%}
+.finp:focus{border-bottom:1px solid #2563EB}
+.ftxt{font-size:12px;color:#111;flex:1;border:none;outline:none;background:transparent;width:100%;resize:none;min-height:20px;overflow:hidden}
+.ftxt:focus{border-bottom:1px solid #2563EB}
+.back-btn{display:inline-flex;align-items:center;gap:4px;font-size:12px;color:#6B7280;text-decoration:none;padding:8px 12px}
+.ev-row{padding:6px 12px;border-bottom:1px solid #f5f5f5;font-size:12px;display:flex;gap:6px;align-items:center}
+.ev-row:last-child{border-bottom:none}
+.badge{font-size:10px;padding:1px 6px;border-radius:4px;font-weight:700}
+.badge-blue{background:#EFF6FF;color:#2563EB}
+.badge-yellow{background:#FEF3C7;color:#92400E}
+</style>
+</head>
+<body>
+<div style="max-width:500px;margin:0 auto">
+
+<div style="display:flex;align-items:center;justify-content:space-between;padding:6px 8px">
+  <a href="javascript:history.back()" class="back-btn">← 검색</a>
+  <span style="font-size:11px;color:#9CA3AF">연락처 상세</span>
+  <span style="width:60px"></span>
+</div>
+
+<div class="card">
+  <div class="card-hd">👤 연락처</div>
+
+  <div class="field">
+    <span class="flbl">이름</span>
+    <input class="finp" id="f-name" value="{{ contact.display_name or '' }}">
+  </div>
+
+  <div class="field">
+    <span class="flbl">회사</span>
+    <input class="finp" id="f-company" value="{{ contact.company or '' }}" placeholder="없음">
+  </div>
+
+  <div class="field">
+    <span class="flbl">전화</span>
+    <span style="flex:1">
+      {% for p in (contact.phones or '').split(',') %}
+      {% if p.strip() %}
+      <a href="tel:{{ p.strip() }}" style="color:#059669;display:block;font-size:13px">{{ p.strip() }}</a>
+      {% endif %}
+      {% endfor %}
+    </span>
+  </div>
+
+  <div class="field">
+    <span class="flbl">이메일</span>
+    <span style="flex:1">
+      {% for e in (contact.emails or '').split(',') %}
+      {% if e.strip() %}
+      <a href="https://mail.google.com/mail/?view=cm&to={{ e.strip() }}" target="_blank" style="color:#2563EB;display:block;font-size:13px">{{ e.strip() }}</a>
+      {% endif %}
+      {% endfor %}
+    </span>
+  </div>
+
+  <div class="field">
+    <span class="flbl">주소</span>
+    <input class="finp" id="f-addresses" value="{{ contact.addresses | replace('[{', '') | replace('}', '') | replace(']', '') | replace('"', '') | replace('value: ', '') | replace(', type: work', '') | replace(', type: home', '') or '' }}" placeholder="없음" style="font-size:12px">
+  </div>
+
+  <div class="field">
+    <span class="flbl">계정</span>
+    <select class="finp" id="f-account" onchange="updateLists()">
+      {% for a in accounts %}
+      <option value="{{ a.email }}" {% if a.email == contact.account_email %}selected{% endif %}>{{ a.email.split('@')[0] }}</option>
+      {% endfor %}
+    </select>
+  </div>
+
+  <div class="field">
+    <span class="flbl">그룹</span>
+    <select class="finp" id="f-group">
+      <option value="">-- 선택 --</option>
+      {% for l in contact_lists %}
+      {% if l.account_email == contact.account_email %}
+      <option value="{{ l.list_id }}" {% if l.list_id == extra.group_id %}selected{% endif %}>{{ l.name }}</option>
+      {% endif %}
+      {% endfor %}
+    </select>
+  </div>
+
+  <div class="field">
+    <span class="flbl">영업상태</span>
+    <select class="finp" id="f-sales">
+      {% for s in ['1.탐색','2.접촉','3.제안','4.협의','5.계약','6.완료','7.보류'] %}
+      <option value="{{ s }}" {% if extra.sales_status == s %}selected{% endif %}>{{ s }}</option>
+      {% endfor %}
+    </select>
+  </div>
+
+  <div class="field">
+    <span class="flbl">태그</span>
+    <input class="finp" id="f-tags" value="{{ extra.tags or '' }}" placeholder="태그 입력">
+  </div>
+
+  <div class="field">
+    <span class="flbl">메모</span>
+    <textarea class="ftxt" id="f-memo" oninput="this.style.height='auto';this.style.height=this.scrollHeight+'px'">{{ extra.memo or contact.memo or '' }}</textarea>
+  </div>
+</div>
+
+{% if events %}
+<div class="card">
+  <div class="card-hd">🔗 연관 일정/할일</div>
+  {% for ev in events %}
+  <div class="ev-row">
+    <span class="badge {% if ev.item_type == 'event' %}badge-blue{% else %}badge-yellow{% endif %}">
+      {{ '📅' if ev.item_type == 'event' else '✅' }}
+    </span>
+    <span style="flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">{{ ev.item_title or '-' }}</span>
+    <span style="font-size:10px;color:#9CA3AF;flex-shrink:0">{{ ev.item_date or '' }}</span>
+  </div>
+  {% endfor %}
+</div>
+{% endif %}
+
+</div>
+
+<div style="padding:12px 8px;display:flex;gap:8px">
+  <button onclick="history.back()" style="flex:1;padding:9px;border-radius:8px;border:none;cursor:pointer;font-size:13px;font-weight:700;background:#F3F4F6;color:#6B7280">← 검색</button>
+  <button onclick="doneAndSearch()" style="flex:1;padding:9px;border-radius:8px;border:none;cursor:pointer;font-size:13px;font-weight:700;background:#ECFDF5;color:#059669">✓ 작업완료</button>
+  <button onclick="saveContact()" style="flex:1;padding:9px;border-radius:8px;border:none;cursor:pointer;font-size:13px;font-weight:700;background:#2563EB;color:white">💾 저장</button>
+  <button onclick="deleteContact()" style="flex:1;padding:9px;border-radius:8px;border:none;cursor:pointer;font-size:13px;font-weight:700;background:#FFF1F2;color:#E11D48">🗑 삭제</button>
+</div>
+
+{% include 'pd_nav.html' %}
+
+<script>
+const CONTACT_ID = '{{ contact.contact_id }}';
+const allLists = {{ contact_lists | tojson }};
+
+function updateLists(){
+  const email = document.getElementById('f-account').value;
+  const sel = document.getElementById('f-group');
+  sel.innerHTML = '<option value="">-- 선택 --</option>';
+  allLists.filter(l=>l.account_email===email).forEach(l=>{
+    const o=document.createElement('option');
+    o.value=l.list_id; o.textContent=l.name;
+    sel.appendChild(o);
+  });
+}
+
+async function saveContact(){
+  const data = {
+    contact_id: CONTACT_ID,
+    display_name: document.getElementById('f-name').value,
+    company: document.getElementById('f-company').value,
+    addresses: document.getElementById('f-addresses').value,
+    account_email: document.getElementById('f-account').value,
+    group_id: document.getElementById('f-group').value,
+    sales_status: document.getElementById('f-sales').value,
+    tags: document.getElementById('f-tags').value,
+    memo: document.getElementById('f-memo').value,
+  };
+  const r = await fetch('/contacts/update', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(data)});
+  const d = await r.json();
+  if(d.ok) alert('✅ 저장되었습니다.');
+  else alert('❌ 오류: '+(d.error||'저장 실패'));
+}
+
+async function doneAndSearch(){
+  await saveContact();
+  const ref = document.referrer;
+  if(ref && ref.includes('/search')){
+    location.href = ref;
+  } else {
+    location.href = '/search';
+  }
+}
+
+async function deleteContact(){
+  if(!confirm('삭제할까요?')) return;
+  const r=await fetch('/reg/contact/delete',{method:'POST',headers:{'Content-Type':'application/json'},
+    body:JSON.stringify({ids:[CONTACT_ID]})});
+  const d=await r.json();
+  if(d.ok){ alert('삭제되었습니다.'); location.href='/'; }
+  else alert('오류: '+d.error);
+}
+document.addEventListener('DOMContentLoaded',()=>{
+  const t=document.getElementById('f-memo');
+  if(t){t.style.height='auto';t.style.height=t.scrollHeight+'px';}
+});
+</script>
+</body>
+</html>
+<!-- v1.0.0 (2026-06-06) pd_contacts.html 신설 -->
+<!-- v1.0.1 (2026-06-06) 계정/주소록 선택 추가 -->
+<!-- v1.0.2 (2026-06-07) 주소 input화, 계정/그룹 드랍박스, 버튼 3개 -->
+<!-- v1.0.3 (2026-06-07) 연락처/CRM 통합, 기본계정 제거, 저장버튼 일괄저장, 작업완료→저장+검색이동 -->
+<!-- v1.0.4 (2026-06-07) 최근연락 제거, 좌상단→검색, 주소 JSON 파싱 -->

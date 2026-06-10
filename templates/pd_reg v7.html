@@ -1,0 +1,485 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>PDMS</title>
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/flatpickr/dist/flatpickr.min.css">
+    <script src="https://cdn.jsdelivr.net/npm/flatpickr"></script>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        body { font-family: 'Noto Sans KR', sans-serif; background:#f0f4f8; }
+        .fc { display:block; width:100%; padding:3px 6px; border:1px solid #d1d5db; border-radius:6px; font-size:13px; outline:none; }
+        .fc:focus { border-color:#3b82f6; }
+        .fs { display:block; width:100%; padding:3px 4px; border:1px solid #d1d5db; border-radius:6px; font-size:12px; outline:none; background:white; }
+        .parsed { background:#dbeafe; border-color:#93c5fd; }
+        .hidden-section { display:none !important; }
+        .cb-btn { flex:1; padding:4px 2px; font-size:11px; font-weight:700; border:1px solid #d1d5db; border-radius:6px; text-align:center; cursor:pointer; transition:all .15s; background:white; }
+        .cb-btn.on { background:#ede9fe; border-color:#8b5cf6; color:#6d28d9; }
+        .s-row { display:flex; align-items:center; gap:6px; padding:5px 8px; border-bottom:1px solid #f0f0f0; font-size:12px; }
+        .s-row:last-child { border-bottom:none; }
+        .tag { font-size:10px; padding:1px 5px; border-radius:4px; white-space:nowrap; }
+    </style>
+</head>
+<body class="min-h-screen p-2">
+<div class="max-w-md mx-auto bg-white rounded-xl shadow-lg border border-blue-100 overflow-hidden">
+
+    <div class="bg-blue-600 text-white px-3 py-2 flex items-center justify-between">
+        <span class="font-bold text-sm">📋 등록</span>
+        <a href="/" class="text-blue-200 text-xs">← 홈</a>
+    </div>
+
+    <div class="p-2 space-y-2">
+
+    <div class="bg-blue-50 rounded-lg p-2 border border-blue-200">
+        <textarea id="pasteInput" rows="3" class="fc resize-none text-gray-800 mb-2"
+            placeholder="여기에 연락처/일정/할일 텍스트 붙여넣기..."></textarea>
+        <div class="flex gap-1 items-center">
+            <button class="cb-btn" id="cb-addr">주소록</button>
+            <button class="cb-btn" id="cb-sched">일정</button>
+            <button class="cb-btn" id="cb-todo">할일</button>
+            <button id="btnClear" class="px-2 py-1 bg-red-500 text-white text-xs font-bold rounded-md flex-shrink-0">초기화</button>
+        </div>
+    </div>
+
+    <div id="secAddr" class="hidden-section bg-gray-50 rounded-lg p-2 border border-gray-200 space-y-1">
+        <div class="flex gap-1 mb-1">
+            <select id="addrAccount" class="fs flex-1 bg-blue-50" onchange="onAccountChange('addr')">
+                {% for acc in accounts %}<option value="{{ acc }}">📧 {{ acc.split('@')[0] }}</option>{% endfor %}
+            </select>
+
+        </div>
+        <div class="flex gap-1 mb-1">
+            <select id="contactGroup" class="fs flex-1">
+                <option value="">-- 그룹 선택 --</option>
+            </select>
+            <select id="salesStatus" class="fs flex-1 bg-yellow-50">
+                <option value="discovery">1.탐색</option>
+                <option value="proposal">2.제안</option>
+                <option value="closing">3.계약진행</option>
+                <option value="completed">4.완료</option>
+                <option value="lost">5.보류</option>
+            </select>
+        </div>
+        <div class="space-y-0.5">
+            <div class="flex gap-1">
+                <select id="nameType1" class="fs w-14 flex-shrink-0">
+                    <option value="vFamilyName">성</option><option value="vGivenName">이름</option><option value="vCompany">회사</option><option value="vDept">부서</option><option value="vTitle">직책</option>
+                </select>
+                <input type="text" id="vFamilyName" class="fc" placeholder="성">
+                <select id="nameType2" class="fs w-14 flex-shrink-0">
+                    <option value="vFamilyName">성</option><option value="vGivenName" selected>이름</option><option value="vCompany">회사</option><option value="vDept">부서</option><option value="vTitle">직책</option>
+                </select>
+                <input type="text" id="vGivenName" class="fc parsed-target" placeholder="이름">
+            </div>
+            <div class="flex gap-1">
+                <select id="nameType3" class="fs w-14 flex-shrink-0">
+                    <option value="vFamilyName">성</option><option value="vGivenName">이름</option><option value="vCompany" selected>회사</option><option value="vDept">부서</option><option value="vTitle">직책</option>
+                </select>
+                <input type="text" id="vCompany" class="fc parsed-target" placeholder="회사/학교">
+                <select id="nameType4" class="fs w-14 flex-shrink-0">
+                    <option value="vFamilyName">성</option><option value="vGivenName">이름</option><option value="vCompany">회사</option><option value="vDept" selected>부서</option><option value="vTitle">직책</option>
+                </select>
+                <input type="text" id="vDept" class="fc parsed-target" placeholder="부서">
+            </div>
+            <div class="flex gap-1">
+                <select id="nameType5" class="fs w-14 flex-shrink-0">
+                    <option value="vFamilyName">성</option><option value="vGivenName">이름</option><option value="vCompany">회사</option><option value="vDept">부서</option><option value="vTitle" selected>직책</option>
+                </select>
+                <input type="text" id="vTitle" class="fc parsed-target" placeholder="직책">
+            </div>
+        </div>
+        <div class="space-y-0.5 mt-1">
+            <div class="flex gap-1"><select id="mobileType1" class="fs w-16 flex-shrink-0"><option value="mobile_personal" selected>📱개인</option><option value="mobile_company">📱회사</option></select><input type="text" id="mobileVal1" class="fc parsed-target" placeholder="010-0000-0000"></div>
+            <div class="flex gap-1"><select id="mobileType2" class="fs w-16 flex-shrink-0"><option value="mobile_personal">📱개인</option><option value="mobile_company" selected>📱회사</option></select><input type="text" id="mobileVal2" class="fc" placeholder="010-0000-0000"></div>
+            <div class="flex gap-1"><select id="phoneType1" class="fs w-16 flex-shrink-0"><option value="phone_company" selected>☎회사</option><option value="phone_personal">☎개인</option><option value="phone_other">☎기타</option></select><input type="text" id="phoneVal1" class="fc parsed-target" placeholder="02-0000-0000"></div>
+            <div class="flex gap-1"><select id="phoneType2" class="fs w-16 flex-shrink-0"><option value="phone_company">☎회사</option><option value="phone_personal" selected>☎개인</option><option value="phone_other">☎기타</option></select><input type="text" id="phoneVal2" class="fc" placeholder="02-0000-0000"></div>
+            <div class="flex gap-1"><select id="phoneType3" class="fs w-16 flex-shrink-0"><option value="phone_company">☎회사</option><option value="phone_personal">☎개인</option><option value="phone_other" selected>☎기타</option></select><input type="text" id="phoneVal3" class="fc" placeholder="1588-0000"></div>
+        </div>
+        <div class="space-y-0.5 mt-1">
+            <div class="flex gap-1"><select id="emailType1" class="fs w-16 flex-shrink-0"><option value="email_personal" selected>✉개인</option><option value="email_company">✉회사</option></select><input type="email" id="emailVal1" class="fc parsed-target" placeholder="name@domain.com"></div>
+            <div class="flex gap-1"><select id="emailType2" class="fs w-16 flex-shrink-0"><option value="email_personal">✉개인</option><option value="email_company" selected>✉회사</option></select><input type="email" id="emailVal2" class="fc" placeholder="name@domain.com"></div>
+        </div>
+        <div class="space-y-0.5 mt-1">
+            <div class="flex gap-1"><select id="addrType1" class="fs w-16 flex-shrink-0"><option value="address_company" selected>🏢회사</option><option value="address_personal">🏠개인</option></select><input type="text" id="addrVal1" class="fc parsed-target" placeholder="주소"></div>
+            <div class="flex gap-1"><select id="addrType2" class="fs w-16 flex-shrink-0"><option value="address_company">🏢회사</option><option value="address_personal" selected>🏠개인</option></select><input type="text" id="addrVal2" class="fc" placeholder="주소2"></div>
+        </div>
+
+        <textarea id="memoExist" rows="2" class="fc mt-1 resize-none" placeholder="기존 메모 (기존에 저장된 내용)"></textarea>
+        <textarea id="memoNew" rows="2" class="fc mt-1 resize-none" placeholder="추가 메모 (오늘 파악한 내용 - 자동입력)"></textarea>
+    </div>
+
+    <div id="secSched" class="hidden-section bg-emerald-50 rounded-lg p-2 border border-emerald-200 space-y-1">
+        <div class="flex gap-1 mb-1">
+            <select id="schedAccount" class="fs flex-1 bg-blue-50" onchange="onAccountChange('sched')">{% for acc in accounts %}<option value="{{ acc }}">📧 {{ acc.split('@')[0] }}</option>{% endfor %}</select>
+            <select id="schedCalendar" class="fs flex-1 bg-emerald-100"><option value="">-- 달력 --</option></select>
+        </div>
+        <div class="grid grid-cols-2 gap-1">
+            <input type="text" id="schedDate" class="fc parsed-target" placeholder="날짜 YYYY-MM-DD">
+            <input type="text" id="schedTime" class="fc parsed-target" placeholder="시간 HH:MM">
+        </div>
+        <input type="text" id="schedTitle" class="fc parsed-target" placeholder="일정 제목">
+        <textarea id="schedDetail" rows="2" class="fc resize-none" placeholder="세부 내용"></textarea>
+        <label class="flex items-center gap-1 text-xs text-gray-600"><input type="checkbox" id="schedRepeat"> 반복</label>
+    </div>
+
+    <div id="secTodo" class="hidden-section bg-rose-50 rounded-lg p-2 border border-rose-200 space-y-1">
+        <div class="flex gap-1 mb-1">
+            <select id="todoAccount" class="fs flex-1 bg-blue-50" onchange="onAccountChange('todo')">{% for acc in accounts %}<option value="{{ acc }}">📧 {{ acc.split('@')[0] }}</option>{% endfor %}</select>
+            <select id="todoProject" class="fs flex-1 bg-rose-100"><option value="">-- 프로젝트 --</option></select>
+        </div>
+        <div class="grid grid-cols-2 gap-1">
+            <input type="text" id="todoDate" class="fc parsed-target" placeholder="날짜 YYYY-MM-DD">
+            <input type="text" id="todoTime" class="fc parsed-target" placeholder="시간 HH:MM">
+        </div>
+        <input type="text" id="todoTitle" class="fc parsed-target" placeholder="할일 제목">
+        <textarea id="todoDetail" rows="2" class="fc resize-none" placeholder="세부 내용"></textarea>
+    </div>
+
+    <div class="flex gap-1">
+        <button onclick="doSave()" class="flex-1 py-2 bg-blue-600 text-white font-bold text-xs rounded-lg">💾 저장</button>
+        <button onclick="doSearch()" class="flex-1 py-2 bg-yellow-500 text-white font-bold text-xs rounded-lg">🔍 검색</button>
+        <button onclick="goEvent()" class="flex-1 py-2 bg-emerald-500 text-white font-bold text-xs rounded-lg">📅 일정</button>
+        <button onclick="goTask()" class="flex-1 py-2 bg-rose-500 text-white font-bold text-xs rounded-lg">✅ 할일</button>
+    </div>
+
+    <div class="h-16"></div>
+    </div>
+</div>
+
+{% include 'pd_nav.html' %}
+
+<script>
+const contactlistsByAccount = {{ contactlists_by_account | safe }};
+const calendarsByAccount = {{ calendars_by_account | safe }};
+const tasklistsByAccount = {{ tasklists_by_account | safe }};
+
+const onAccountChange = (section) => {
+    if (section === 'addr') {
+        const acc = document.getElementById('addrAccount').value;
+        const sel = document.getElementById('contactGroup');
+        const list = contactlistsByAccount[acc] || [];
+        sel.innerHTML = '<option value="">-- 그룹 선택 --</option>' + list.map(g=>`<option value="${g.id}">${g.name}</option>`).join('');
+    }
+    if (section === 'sched') {
+        const acc = document.getElementById('schedAccount').value;
+        const sel = document.getElementById('schedCalendar');
+        const list = calendarsByAccount[acc] || [];
+        sel.innerHTML = list.map(c=>`<option value="${c.id}"${c.primary?' selected':''}>${c.primary?'📅':'📆'} ${c.name}</option>`).join('');
+    }
+    if (section === 'todo') {
+        const acc = document.getElementById('todoAccount').value;
+        const sel = document.getElementById('todoProject');
+        const list = tasklistsByAccount[acc] || [];
+        sel.innerHTML = '<option value="">-- 프로젝트 --</option>' + list.map(l=>`<option value="${l.id}">${l.name}</option>`).join('');
+    }
+};
+document.addEventListener('DOMContentLoaded', () => { ['addr','sched','todo'].forEach(s => onAccountChange(s)); });
+
+const makeExclusive = (selIds) => {
+    const sels = selIds.map(id => document.getElementById(id));
+    sels.forEach(sel => {
+        sel.addEventListener('change', () => {
+            const newVal = sel.value;
+            sels.forEach(other => {
+                if (other === sel) return;
+                if (other.value === newVal) {
+                    const prevVal = sel.dataset.prev || '';
+                    if (prevVal && [...other.options].some(o => o.value === prevVal)) { other.value = prevVal; }
+                    else { const usedVals = new Set(sels.filter(s=>s!==other).map(s=>s.value)); const free = [...other.options].find(o => !usedVals.has(o.value)); if (free) other.value = free.value; }
+                }
+            });
+            sel.dataset.prev = newVal;
+        });
+        sel.dataset.prev = sel.value;
+    });
+};
+
+const inferGroupFromMemo = (memo) => {
+    if (!memo) return '';
+    const skipWords = new Set(["선생님","담당자","교장","교감","실장","팀장","부장","차장","과장","주무관","대표","이사","원장","관장","사장","선생","주임","팀원"]);
+    const candidates = memo.split(/[\s,\/\n]+/).filter(w => {
+        if (w.length < 2 || w.length > 10) return false;
+        if (skipWords.has(w)) return false;
+        if (/^[가-힣]{2,4}$/.test(w) && w.length<=4) return false;
+        if (/\d/.test(w)) return false;
+        return true;
+    });
+    return candidates[0] || '';
+};
+
+const parseDateTime = (text) => {
+    const now = new Date(); let d = new Date(now.getFullYear(), now.getMonth(), now.getDate()); let h = now.getHours(), m = now.getMinutes();
+    const t = text.toLowerCase();
+    const tp = /오전\s*(\d{1,2})시|오후\s*(\d{1,2})시|(\d{1,2})시|(\d{1,2}):(\d{2})/g; let tm;
+    while ((tm = tp.exec(t)) !== null) { if (tm[1]) h = parseInt(tm[1]) % 12; else if (tm[2]) { h = (parseInt(tm[2]) % 12) + 12; if (h===24) h=12; } else if (tm[3]) h = parseInt(tm[3]); else if (tm[4] && tm[5]) { h = parseInt(tm[4]); m = parseInt(tm[5]); } break; }
+    const dow = {'일요일':0,'월요일':1,'화요일':2,'수요일':3,'목요일':4,'금요일':5,'토요일':6,'일':0,'월':1,'화':2,'수':3,'목':4,'금':5,'토':6};
+    let add = 0;
+    if (t.includes('내일')) add = 1; else if (t.includes('모레')) add = 2;
+    else { for (const [k,v] of Object.entries(dow)) { if (t.includes(k)) { add = v - d.getDay(); if (add<=0) add+=7; if (t.includes('다음주')||t.includes('담주')) add+=7; break; } } }
+    if (add>0) d.setDate(d.getDate()+add); d.setHours(h, m, 0, 0);
+    const pad = n => String(n).padStart(2,'0');
+    return { date: `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`, time: `${pad(d.getHours())}:${pad(d.getMinutes())}` };
+};
+
+const parseContact = (text) => {
+    let name='', mobile='', mobile2='', phone='', phone2='', email='', email2='', company='', dept='', title='', address='', memo='';
+    let rem = text.replace(/^연락처[\s\t]+/i,'').trim();
+    const emailAll=[...rem.matchAll(/[\w._%+-]+@[\w.-]+\.[a-zA-Z]{2,4}/g)];
+    if (emailAll[0]) { email=emailAll[0][0]; rem=rem.replace(emailAll[0][0],'').trim(); }
+    if (emailAll[1]) { email2=emailAll[1][0]; rem=rem.replace(emailAll[1][0],'').trim(); }
+    const addrMatch = rem.match(/(서울|부산|대구|인천|광주|대전|울산|세종|경기|강원|충북|충남|전북|전남|경북|경남|제주)[\s\S]{1,5}?(구|군|시)?[\s\S]{0,100}?(동|읍|면|로|길|가|대로)[^\n]{0,50}/);
+    if (addrMatch) { address = addrMatch[0].replace(/\s+/g,' ').trim(); rem = rem.replace(addrMatch[0],'').trim(); }
+    const fmtPhone = (d) => {
+        if (d.startsWith('02')) { const r=d.slice(2); return r.length===8?`02-${r.slice(0,4)}-${r.slice(4)}`:`02-${r.slice(0,3)}-${r.slice(3)}`; }
+        if (d.startsWith('070')) { const r=d.slice(3); return r.length===8?`070-${r.slice(0,4)}-${r.slice(4)}`:d; }
+        if (/^01[016789]/.test(d)) { const r=d.slice(3); return r.length===8?`${d.slice(0,3)}-${r.slice(0,4)}-${r.slice(4)}`:r.length===7?`${d.slice(0,3)}-${r.slice(0,3)}-${r.slice(3)}`:d; }
+        if (/^0[3-6]\d/.test(d)) { const r=d.slice(3); return r.length===8?`${d.slice(0,3)}-${r.slice(0,4)}-${r.slice(4)}`:r.length===7?`${d.slice(0,3)}-${r.slice(0,3)}-${r.slice(3)}`:d; }
+        if (/^1[5-9]\d{2}/.test(d) && d.length===8) return `${d.slice(0,4)}-${d.slice(4)}`;
+        if (d.length===8) return `${d.slice(0,4)}-${d.slice(4)}`; if (d.length===7) return `${d.slice(0,3)}-${d.slice(3)}`; return d;
+    };
+    const ip = /(\+82|82)[-.\s]?(10|2|3[0-9]|4[0-9]|5[0-9]|6[0-4]|70)[-.\s]?\d{3,4}[-.\s]?\d{4}/g; let im;
+    while ((im=ip.exec(rem))!==null) { let d=im[0].replace(/[-.\s+]/g,''); if (d.startsWith('82')) d='0'+d.slice(2); if (/^01[016789]/.test(d) && !mobile) mobile=fmtPhone(d); else if (!phone) phone=fmtPhone(d); rem=rem.replace(im[0],'').trim(); }
+    const mp=/0(?:10|11|16|17|18|19)[-.\s]?\d{3,4}[-.\s]?\d{4}/g; let mm;
+    while ((mm=mp.exec(rem))!==null) { if (!mobile) { mobile=fmtPhone(mm[0].replace(/[-.\s]/g,'')); rem=rem.replace(mm[0],'').trim(); mp.lastIndex=0; } else if (!mobile2) { mobile2=fmtPhone(mm[0].replace(/[-.\s]/g,'')); rem=rem.replace(mm[0],'').trim(); mp.lastIndex=0; break; } else break; }
+    const arp=/0(?:2|[3-6]\d|70)[-.\s]?1[5-9]\d{2}[-.\s]?\d{4}/g; let arm;
+    while ((arm=arp.exec(rem))!==null) { if (!phone) { phone=arm[0].replace(/[-.\s]/g,'').replace(/(\d{2,3})(1[5-9]\d{2})(\d{4})/,'$1-$2-$3'); rem=rem.replace(arm[0],'').trim(); arp.lastIndex=0; break; } }
+    const rp=/1[5-9]\d{2}[-.\s]?\d{4}/g; let rm2;
+    while ((rm2=rp.exec(rem))!==null) { if (!phone) { phone=fmtPhone(rm2[0].replace(/[-.\s]/g,'')); rem=rem.replace(rm2[0],'').trim(); rp.lastIndex=0; break; } }
+    const ap=/0(?:2|[3-6]\d|70)[-.\s]?\d{3,4}[-.\s]?\d{4}/g; let apm;
+    while ((apm=ap.exec(rem))!==null) { if (!phone) { phone=fmtPhone(apm[0].replace(/[-.\s]/g,'')); rem=rem.replace(apm[0],'').trim(); ap.lastIndex=0; } else if (!phone2) { phone2=fmtPhone(apm[0].replace(/[-.\s]/g,'')); rem=rem.replace(apm[0],'').trim(); ap.lastIndex=0; break; } else break; }
+    const lp=/(?<!\d)\d{3,4}[-.]\d{4}(?!\d)/g; let lm;
+    while ((lm=lp.exec(rem))!==null) { if (!phone) { phone=fmtPhone(lm[0].replace(/[-.\s]/g,'')); rem=rem.replace(lm[0],'').trim(); lp.lastIndex=0; } else if (!phone2) { phone2=fmtPhone(lm[0].replace(/[-.\s]/g,'')); rem=rem.replace(lm[0],'').trim(); lp.lastIndex=0; break; } else break; }
+    const titles=["교장","교감","실장","팀장","부장","차장","과장","주무관","선생님","담당자","대표","이사","부부장","팀부장","영업부장","선생","원장","관장","사장","주임","팀원"];
+    titles.sort((a,b)=>b.length-a.length);
+    const depts=["정보화부","교무실","행정실","기획팀","영업팀","관리과","지원팀","사업부","총무과","특수사업부","IT사업부","기술지원팀","기업홍보센터","홍보센터","기획실","시설팀","총무팀","운영팀","개발팀","디자인팀","마케팅팀","인사팀","회계팀","경영지원팀","전산팀","보안팀","품질팀"];
+    depts.sort((a,b)=>b.length-a.length);
+    const isCompanyLine=(l)=>{ return /주식회사|유한회사|합자회사|학교법인|네트웍스|시스템/.test(l)||/\(주\)|\(합\)|\(유\)/.test(l)||/초등학교|중학교|고등학교|대학교|대학|학교$/.test(l); };
+    const firstLine = rem.split('\n')[0].trim();
+    const firstTokens = firstLine.split(/\s+/);
+    firstTokens.forEach(tok => {
+        for (const t of titles) {
+            if (tok === t) { if (!title) title=t; return; }
+            if (tok.endsWith(t) && tok.length > t.length) {
+                const prefix = tok.slice(0, tok.length - t.length);
+                if (!title) title = t;
+                for (const dp of depts) { if (prefix === dp || dp.startsWith(prefix)) { if (!dept) dept=dp; return; } }
+                return;
+            }
+        }
+        for (const dp of depts) { if (tok === dp) { if (!dept) dept=dp; return; } }
+        if (isCompanyLine(tok) && tok.length > 2) { if (!company) company=tok; return; }
+        if (/^[가-힣]{2,4}$/.test(tok) && !name) { name=tok; return; }
+    });
+    if (!company && isCompanyLine(firstLine)) company=firstLine;
+    rem = rem.split('\n').slice(1).join('\n').trim();
+    const remLines=rem.split('\n').map(l=>l.trim()).filter(l=>l.length>0);
+    for (let i=0;i<remLines.length;i++) { const l=remLines[i]; if (!company && isCompanyLine(l) && !/^[가-힣]{2,4}$/.test(l)) { company=l; rem=rem.replace(remLines[i],'').trim(); } }
+    const parts=rem.split(/[\s,]+/).filter(p=>p.length>0);
+    for (let i=0;i<parts.length;i++) { if (depts.includes(parts[i])) { if(!dept) dept=parts[i]; parts.splice(i,1); i--; } }
+    if (parts.length>0) { const ns=parts.map(p=>{ for (const t of titles) { if (p.endsWith(t)&&p.length>t.length) { if (!title) title=t; return p.slice(0,p.length-t.length); } } return p; }).filter(p=>p.match(/^[가-힣]{2,4}$/)); if (ns.length>0 && !name) { name=ns[0]; rem=rem.replace(ns[0],'').trim(); } }
+    const memoLines=rem.split('\n').map(l=>l.trim()).filter(l=>l.length>1&&!/^[가-힣]{2,4}$/.test(l)&&!titles.includes(l));
+    memo=memoLines.join('\n').trim();
+    return { name, mobile, mobile2, phone, phone2, email, email2, company, dept, title, address, memo };
+};
+
+const cleanTitle = (text) => {
+    let t=text.replace(/(오늘|내일|모레|다음주|오전\s*\d{1,2}시|오후\s*\d{1,2}시|\d{1,2}시|\d{1,2}:\d{2}|[가-힣]{1,4}요일)/gi,' ');
+    t=t.replace(/(미팅\s*일정|미팅|일정|약속|회의|task|할\s*일|에\s*대한|건|예정|에|에서|와|과|을|를|은|는|의|까지|관련)/gi,' ');
+    return t.replace(/\s+/g,' ').trim()||'제목없음';
+};
+
+const pasteInput=document.getElementById('pasteInput');
+const cbAddr=document.getElementById('cb-addr');
+const cbSched=document.getElementById('cb-sched');
+const cbTodo=document.getElementById('cb-todo');
+const secAddr=document.getElementById('secAddr');
+const secSched=document.getElementById('secSched');
+const secTodo=document.getElementById('secTodo');
+
+const state = { addr: false, sched: false, todo: false };
+const toggle = (key, btn, sec) => {
+    state[key] = !state[key];
+    state[key] ? btn.classList.add('on') : btn.classList.remove('on');
+    state[key] ? sec.classList.remove('hidden-section') : sec.classList.add('hidden-section');
+    if (state[key] && pasteInput.value.trim()) doParseSection(key);
+};
+cbAddr.addEventListener('click', () => toggle('addr', cbAddr, secAddr));
+cbSched.addEventListener('click', () => toggle('sched', cbSched, secSched));
+cbTodo.addEventListener('click', () => toggle('todo', cbTodo, secTodo));
+
+const setField=(id,val)=>{ const el=document.getElementById(id); if (!el) return; el.value=val||''; val?el.classList.add('parsed'):el.classList.remove('parsed'); };
+const clearFields=()=>{ ['vFamilyName','vGivenName','vCompany','vDept','vTitle','mobileVal1','mobileVal2','phoneVal1','phoneVal2','phoneVal3','emailVal1','emailVal2','addrVal1','addrVal2','memoNew','memoExist','schedDate','schedTime','schedTitle','schedDetail','todoDate','todoTime','todoTitle','todoDetail'].forEach(id=>{ const el=document.getElementById(id); if (el) { el.value=''; el.classList.remove('parsed'); } }); };
+
+const doParseSection=(key)=>{
+    const text=pasteInput.value.trim(); if (!text) return;
+    if (key==='addr') {
+        const {name,mobile,mobile2,phone,phone2,email,email2,company,dept,title,address,memo}=parseContact(text);
+        setField('vGivenName',name); setField('vCompany',company); setField('vDept',dept); setField('vTitle',title);
+        setField('mobileVal1',mobile); setField('mobileVal2',mobile2); setField('phoneVal1',phone); setField('phoneVal2',phone2);
+        setField('emailVal1',email); setField('emailVal2',email2); setField('addrVal1',address);
+        if (memo) { const now=new Date(); const yy=String(now.getFullYear()).slice(2); const mm=String(now.getMonth()+1).padStart(2,'0'); const dd=String(now.getDate()).padStart(2,'0'); setField('memoNew',`${yy}/${mm}/${dd} ${memo}`); }
+
+    }
+    if (key==='sched') { const {date,time}=parseDateTime(text); setField('schedDate',date); setField('schedTime',time); setField('schedTitle',cleanTitle(text)); }
+    if (key==='todo') { const {date,time}=parseDateTime(text); setField('todoDate',date); setField('todoTime',time); setField('todoTitle',cleanTitle(text)); }
+};
+
+const doParse=()=>{ const text=pasteInput.value.trim(); if (!text) return; if (state.addr) doParseSection('addr'); if (state.sched) doParseSection('sched'); if (state.todo) doParseSection('todo'); };
+
+document.addEventListener('DOMContentLoaded', () => {
+    flatpickr('#schedDate', { dateFormat: 'Y-m-d' });
+    flatpickr('#todoDate',  { dateFormat: 'Y-m-d' });
+    flatpickr('#schedTime', { enableTime: true, noCalendar: true, dateFormat: 'H:i', time_24hr: true });
+    flatpickr('#todoTime',  { enableTime: true, noCalendar: true, dateFormat: 'H:i', time_24hr: true });
+    makeExclusive(['nameType1','nameType2','nameType3','nameType4','nameType5']);
+    makeExclusive(['mobileType1','mobileType2']);
+    makeExclusive(['phoneType1','phoneType2','phoneType3']);
+    makeExclusive(['emailType1','emailType2']);
+    makeExclusive(['addrType1','addrType2']);
+});
+
+pasteInput.addEventListener('paste',(e)=>{ e.preventDefault(); pasteInput.value=(e.clipboardData||window.clipboardData).getData('text'); doParse(); });
+pasteInput.addEventListener('input',doParse);
+
+document.getElementById('btnClear').addEventListener('click',()=>{
+    pasteInput.value=''; clearFields();
+    state.sched=false; state.todo=false;
+    [cbSched,cbTodo].forEach(b=>b.classList.remove('on'));
+    [secSched,secTodo].forEach(s=>s.classList.add('hidden-section'));
+    if(!state.addr){ state.addr=true; cbAddr.classList.add('on'); secAddr.classList.remove('hidden-section'); }
+});
+
+const getSearchQ=()=>{
+    const fn=document.getElementById('vFamilyName').value.trim();
+    const gn=document.getElementById('vGivenName').value.trim();
+    const name=(fn+' '+gn).trim();
+    return name;
+};
+
+async function doSaveCore(){
+    const data={};
+    if (state.addr) {
+        const phones=[];
+        [['mobileType1','mobileVal1'],['mobileType2','mobileVal2'],['phoneType1','phoneVal1'],['phoneType2','phoneVal2'],['phoneType3','phoneVal3']].forEach(([t,v])=>{ const val=document.getElementById(v).value; if(val) phones.push({type:document.getElementById(t).value,value:val}); });
+        const emails=[];
+        [['emailType1','emailVal1'],['emailType2','emailVal2']].forEach(([t,v])=>{ const val=document.getElementById(v).value; if(val) emails.push({type:document.getElementById(t).value,value:val}); });
+        data.addressbook={ account:document.getElementById('addrAccount').value, contactGroup:document.getElementById('contactGroup').value, name:(document.getElementById('vFamilyName').value+' '+document.getElementById('vGivenName').value).trim(), company:document.getElementById('vCompany').value, phones, emails, address:document.getElementById('addrVal1').value, memo:document.getElementById('memoNew').value };
+    }
+    if (state.sched) { data.schedule={account:document.getElementById('schedAccount').value,calendar:document.getElementById('schedCalendar').value,date:document.getElementById('schedDate').value,time:document.getElementById('schedTime').value,title:document.getElementById('schedTitle').value,detail:document.getElementById('schedDetail').value}; }
+    if (state.todo) { data.todo={account:document.getElementById('todoAccount').value,project:document.getElementById('todoProject').value,date:document.getElementById('todoDate').value,title:document.getElementById('todoTitle').value,detail:document.getElementById('todoDetail').value}; }
+    if (Object.keys(data).length===0) { alert('저장할 항목이 없습니다.'); return false; }
+    try {
+        const res=await fetch('/reg/save',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data)});
+        const result=await res.json();
+        if (res.ok) return true;
+        else { alert('❌ 오류: '+result.error); return false; }
+    } catch(e) { alert('❌ 통신 오류: '+e.message); return false; }
+}
+
+async function doSave(){
+    const ok=await doSaveCore(); if(!ok) return;
+    alert('✅ 저장 완료!');
+}
+
+async function doSaveSearch(){
+    const ok=await doSaveCore(); if(!ok) return;
+    const q=getSearchQ();
+    location.href='/search'+(q?'?q='+encodeURIComponent(q):'');
+}
+
+function doSearch(){
+    const q=getSearchQ();
+    location.href='/search'+(q?'?q='+encodeURIComponent(q):'');
+}
+
+function goEvent(){
+    const fn=document.getElementById('vFamilyName').value.trim();
+    const gn=document.getElementById('vGivenName').value.trim();
+    const co=document.getElementById('vCompany').value.trim();
+    const memo=document.getElementById('memoNew').value.trim();
+    const nameStr=(fn+' '+gn).trim()||co;
+    const titleParts=[nameStr,memo].filter(Boolean);
+    const title=titleParts.join(' / ');
+    // 시간: 현재 기준 30분/00분 올림
+    const now=new Date();
+    const min=now.getMinutes();
+    const rounded=min<30?30:60;
+    now.setMinutes(rounded,0,0);
+    if(rounded===60){now.setHours(now.getHours()+1);now.setMinutes(0);}
+    const pad=n=>String(n).padStart(2,'0');
+    const today=now.getFullYear()+'-'+pad(now.getMonth()+1)+'-'+pad(now.getDate());
+    const startTime=pad(now.getHours())+':'+pad(now.getMinutes());
+    const end=new Date(now.getTime()+60*60*1000);
+    const endTime=pad(end.getHours())+':'+pad(end.getMinutes());
+    const params=new URLSearchParams();
+    const fn2=document.getElementById('vFamilyName').value.trim();
+    const gn2=document.getElementById('vGivenName').value.trim();
+    const co2=document.getElementById('vCompany').value.trim();
+    const phones2=[...['mobileVal1','mobileVal2','phoneVal1','phoneVal2','phoneVal3'].map(id=>document.getElementById(id).value.trim()).filter(Boolean)];
+    const emails2=[...['emailVal1','emailVal2'].map(id=>document.getElementById(id).value.trim()).filter(Boolean)];
+    const addr2=document.getElementById('addrVal1').value.trim();
+    const descLines=[];
+    if(fn2||gn2) descLines.push('이름: '+(fn2+' '+gn2).trim());
+    if(co2) descLines.push('회사: '+co2);
+    if(phones2.length) descLines.push('전화: '+phones2.join(', '));
+    if(emails2.length) descLines.push('메일: '+emails2.join(', '));
+    if(addr2) descLines.push('주소: '+addr2);
+    const desc=descLines.join('\n');
+    params.set('title',title);
+    if(desc) params.set('memo',desc);
+    params.set('account','good2340@gmail.com');
+    params.set('calendar','personal');
+    params.set('date',today);
+    params.set('start_time',startTime);
+    params.set('end_time',endTime);
+    location.href='/input/event?'+params.toString();
+}
+
+function goTask(){
+    const fn=document.getElementById('vFamilyName').value.trim();
+    const gn=document.getElementById('vGivenName').value.trim();
+    const co=document.getElementById('vCompany').value.trim();
+    const memo=document.getElementById('memoNew').value.trim();
+    const nameStr=(fn+' '+gn).trim()||co;
+    const titleParts=[nameStr,memo].filter(Boolean);
+    const title=titleParts.join(' / ');
+    const now=new Date();
+    const pad=n=>String(n).padStart(2,'0');
+    const today=now.getFullYear()+'-'+pad(now.getMonth()+1)+'-'+pad(now.getDate());
+    const params=new URLSearchParams();
+    const fn3=document.getElementById('vFamilyName').value.trim();
+    const gn3=document.getElementById('vGivenName').value.trim();
+    const co3=document.getElementById('vCompany').value.trim();
+    const phones3=[...['mobileVal1','mobileVal2','phoneVal1','phoneVal2','phoneVal3'].map(id=>document.getElementById(id).value.trim()).filter(Boolean)];
+    const emails3=[...['emailVal1','emailVal2'].map(id=>document.getElementById(id).value.trim()).filter(Boolean)];
+    const addr3=document.getElementById('addrVal1').value.trim();
+    const noteLines=[];
+    if(fn3||gn3) noteLines.push('이름: '+(fn3+' '+gn3).trim());
+    if(co3) noteLines.push('회사: '+co3);
+    if(phones3.length) noteLines.push('전화: '+phones3.join(', '));
+    if(emails3.length) noteLines.push('메일: '+emails3.join(', '));
+    if(addr3) noteLines.push('주소: '+addr3);
+    const notes=noteLines.join('\n');
+    params.set('title',title);
+    if(notes) params.set('memo',notes);
+    params.set('account','good2340@gmail.com');
+    params.set('tasklist','할일');
+    params.set('date',today);
+    location.href='/input/task?'+params.toString();
+}
+</script>
+</body>
+</html>
+<!--
+v1.0.0 (2026-05-30) ggcrm_pdms.html 신규생성
+v1.1.0 (2026-06-07) 배타적 드랍박스 + 레이아웃 개선
+v1.2.0 (2026-06-07) 전체버튼 제거 + 토글 버그 수정
+v1.3.0 (2026-06-07) pd_reg.html 재작성 - button+state 토글
+v1.4.0 (2026-06-07) pd_reg.py 연동 - URL/변수명 수정, pd_nav.html 분리
+v1.5.0 (2026-06-07) 파싱 개선 - 부서/직책 분리, 시설팀 등 추가
+v1.6.0 (2026-06-07) 파싱 개선 - 첫줄 우선파싱
+v1.7.0 (2026-06-07) 검색결과 이름 링크
+v1.8.0 (2026-06-07) 순수등록 전환 - 버튼5개(저장/저장검색/검색/일정/할일), 초기화시 주소록 유지
+v1.9.0 (2026-06-07) 버튼4개, 일정/할일 파라미터 전달, 검색어 개선
+-->

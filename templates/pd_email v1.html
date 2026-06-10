@@ -1,0 +1,203 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>메일 상세</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/flatpickr/dist/flatpickr.min.css">
+<script src="https://cdn.jsdelivr.net/npm/flatpickr"></script>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:sans-serif;background:#f0f4f8;padding-bottom:120px}
+.card{background:white;margin:8px;border-radius:12px;box-shadow:0 1px 4px rgba(0,0,0,.08);overflow:hidden}
+.card-hd{padding:8px 12px;background:#F9FAFB;font-size:11px;font-weight:700;color:#6B7280;border-bottom:1px solid #f0f0f0;display:flex;align-items:center;gap:6px}
+.field{padding:7px 12px;border-bottom:1px solid #f5f5f5;display:flex;align-items:flex-start;gap:8px}
+.field:last-child{border-bottom:none}
+.flbl{font-size:11px;color:#9CA3AF;flex-shrink:0;width:52px;padding-top:3px}
+.fval{font-size:13px;color:#111;flex:1;word-break:break-all}
+.finp{font-size:13px;color:#111;flex:1;border:none;outline:none;background:transparent;width:100%}
+.finp:focus{border-bottom:1px solid #2563EB}
+.ftxt{font-size:12px;color:#111;flex:1;border:none;outline:none;background:transparent;width:100%;resize:none;min-height:40px}
+.ftxt:focus{border-bottom:1px solid #2563EB}
+.badge{font-size:10px;padding:1px 6px;border-radius:4px;font-weight:700}
+.badge-blue{background:#EFF6FF;color:#2563EB}
+.badge-gray{background:#F3F4F6;color:#6B7280}
+.btn-row{display:flex;gap:6px;padding:12px;flex-wrap:wrap}
+.btn{flex:1;padding:8px;border-radius:8px;border:none;cursor:pointer;font-size:12px;font-weight:700;min-width:60px}
+.btn-archive{background:#F3F4F6;color:#374151}
+.btn-read{background:#ECFDF5;color:#059669}
+.btn-del{background:#FFF1F2;color:#E11D48}
+.btn-gmail{background:#EFF6FF;color:#2563EB}
+.back-btn{display:inline-flex;align-items:center;gap:4px;font-size:12px;color:#6B7280;text-decoration:none;padding:8px 12px}
+.snippet{font-size:12px;color:#374151;padding:10px 12px;background:#FAFAFA;border-top:1px solid #f0f0f0;line-height:1.6;white-space:pre-wrap;word-break:break-all}
+.sel-wrap{display:flex;flex-wrap:wrap;gap:4px;flex:1}
+.sel-btn{font-size:10px;padding:2px 7px;border-radius:4px;border:1px solid #D1D5DB;cursor:pointer;background:white;color:#374151}
+.sel-btn.on{background:#2563EB;color:white;border-color:#2563EB}
+.dt-btn{font-size:12px;color:#2563EB;cursor:pointer;border:none;background:transparent;padding:0}
+</style>
+</head>
+<body>
+<div style="max-width:500px;margin:0 auto">
+
+<div style="display:flex;align-items:center;justify-content:space-between;padding:6px 8px">
+  <a href="/" class="back-btn">← 홈</a>
+  <span style="font-size:11px;color:#9CA3AF">메일 상세</span>
+  <span style="width:60px"></span>
+</div>
+
+<div class="card">
+  <div class="card-hd">
+    ✉️ 메일
+    {% if mail.label_ids and 'UNREAD' in mail.label_ids %}<span class="badge badge-blue">안읽음</span>{% endif %}
+    {% if mail.is_closed %}<span class="badge badge-gray">아카이브</span>{% endif %}
+  </div>
+
+  <div class="field">
+    <span class="flbl">제목</span>
+    <span class="fval" style="font-weight:700">{{ mail.subject or '-' }}</span>
+  </div>
+
+  <div class="field">
+    <span class="flbl">발신자</span>
+    <span class="fval">{{ mail.sender_name or '' }} <span style="color:#9CA3AF;font-size:11px">&lt;{{ mail.sender_address or '' }}&gt;</span></span>
+  </div>
+
+  <div class="field">
+    <span class="flbl">수신일</span>
+    <span class="fval badge badge-gray">{{ mail.received_time or '-' }}</span>
+  </div>
+
+  <div class="field">
+    <span class="flbl">예정일</span>
+    <button class="dt-btn" id="f-scheduled" onclick="pickScheduled()">
+      {{ (mail.scheduled_date or '') + (' ' + mail.scheduled_time if mail.scheduled_time else '') or '예정없음' }}
+    </button>
+  </div>
+
+  <div class="field">
+    <span class="flbl">메모</span>
+    <textarea class="ftxt" id="f-memo" onblur="save('memo',this.value)">{{ mail.memo or '' }}</textarea>
+  </div>
+
+  <div class="field">
+    <span class="flbl">노트</span>
+    <textarea class="ftxt" id="f-notes" onblur="save('simple_notes',this.value)">{{ mail.simple_notes or '' }}</textarea>
+  </div>
+
+  <div class="field">
+    <span class="flbl">계정</span>
+    <div class="sel-wrap">
+      {% for a in accounts %}
+      <button class="sel-btn {% if a.email == mail.account_email %}on{% endif %}"
+        onclick="selAcct('{{ a.email }}',this)">{{ a.email.split('@')[0] }}</button>
+      {% endfor %}
+    </div>
+  </div>
+
+  <div class="field">
+    <span class="flbl">라벨</span>
+    <div class="sel-wrap" id="label-wrap">
+      {% for l in labels %}
+      {% if l.account_email == mail.account_email %}
+      <button class="sel-btn {% if l.label_id in current_labels %}on{% endif %}"
+        onclick="togLabel('{{ l.label_id }}',this)">{{ l.name }}</button>
+      {% endif %}
+      {% endfor %}
+    </div>
+  </div>
+
+  {% if mail.snippet %}
+  <div class="snippet">{{ mail.snippet }}</div>
+  {% endif %}
+</div>
+
+<div class="btn-row">
+  <button class="btn btn-gmail" onclick="window.open('{{ mail.web_link }}','_blank')">📧 Gmail</button>
+  <button class="btn btn-read" onclick="markRead()">✓ 읽음</button>
+  <button class="btn btn-archive" onclick="archive()">📦 아카이브</button>
+  <button class="btn btn-del" onclick="delMail()">🗑️ 삭제</button>
+  <button class="btn btn-done" onclick="goBack()" style="background:#ECFDF5;color:#059669">✓ 작업완료</button>
+</div>
+
+</div>
+{% include 'pd_nav.html' %}
+
+<script>
+function goBack(){if(document.referrer&&document.referrer!==location.href){location.href=document.referrer;}else{location.href='/';}}
+
+function addCancelBtn(fp){
+  const btn=document.createElement('button');
+  btn.textContent='✕ 취소';
+  btn.style.cssText='width:100%;padding:6px;margin-top:4px;border:1px solid #D1D5DB;border-radius:6px;background:white;color:#6B7280;cursor:pointer;font-size:12px;font-weight:700';
+  btn.onclick=(e)=>{e.preventDefault();fp.close();};
+  fp.calendarContainer.appendChild(btn);
+}
+const MAIL_PK = {{ mail.mail_pk }};
+const MSG_ID = '{{ mail.message_id }}';
+let curLabels = {{ current_labels | tojson }};
+
+async function save(field, value){
+  await fetch('/emails/update',{method:'POST',headers:{'Content-Type':'application/json'},
+    body:JSON.stringify({mail_pk:MAIL_PK,[field]:value})});
+}
+
+function pickScheduled(){
+  const el=document.getElementById('f-scheduled');
+  const cur=el.textContent.trim();
+  const inp=document.createElement('input');
+  inp.style='position:fixed;opacity:0;width:1px;top:100px;left:50%';
+  document.body.appendChild(inp);
+  flatpickr(inp,{enableTime:true,dateFormat:'Y-m-d H:i',time_24hr:true,minuteIncrement:30,locale:{cancelLabel:'취소'},
+    defaultDate:(cur&&cur!=='예정없음')?cur:new Date(),
+    onReady(_,__,fp){addCancelBtn(fp)},onClose(ds){
+      inp.remove();if(!ds.length)return;
+      const d=ds[0];
+      const nd=d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
+      const nt=String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0');
+      el.textContent=nd+' '+nt;
+      fetch('/emails/update',{method:'POST',headers:{'Content-Type':'application/json'},
+        body:JSON.stringify({mail_pk:MAIL_PK,scheduled_date:nd,scheduled_time:nt})});
+    }
+  }).open();
+}
+
+function selAcct(email, btn){
+  document.querySelectorAll('.sel-wrap .sel-btn').forEach(b=>b.classList.remove('on'));
+  btn.classList.add('on');
+  save('account_email', email);
+}
+
+function togLabel(labelId, btn){
+  btn.classList.toggle('on');
+  if(btn.classList.contains('on')){
+    if(!curLabels.includes(labelId)) curLabels.push(labelId);
+  } else {
+    curLabels=curLabels.filter(l=>l!==labelId);
+  }
+  save('label_ids', curLabels.join(','));
+}
+
+async function markRead(){
+  await fetch('/emails/read',{method:'POST',headers:{'Content-Type':'application/json'},
+    body:JSON.stringify({message_id:MSG_ID})});
+  alert('읽음 처리됐습니다.');
+}
+
+async function archive(){
+  if(!confirm('아카이브할까요?'))return;
+  await fetch('/emails/archive',{method:'POST',headers:{'Content-Type':'application/json'},
+    body:JSON.stringify({mail_pk:MAIL_PK,message_id:MSG_ID})});
+  location.href='/';
+}
+
+async function delMail(){
+  if(!confirm('삭제할까요?'))return;
+  await fetch('/emails/delete',{method:'POST',headers:{'Content-Type':'application/json'},
+    body:JSON.stringify({mail_pk:MAIL_PK,message_id:MSG_ID})});
+  location.href='/';
+}
+</script>
+</body>
+</html>
+<!-- v1.0.0 (2026-06-06) pd_email.html 신설 -->
+<!-- v1.0.1 (2026-06-06) 계정/라벨다중선택, 메모2줄, 본문표시 -->

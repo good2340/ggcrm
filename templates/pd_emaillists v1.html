@@ -1,0 +1,135 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>메일</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/flatpickr/dist/flatpickr.min.css">
+<script src="https://cdn.jsdelivr.net/npm/flatpickr"></script>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:sans-serif;background:#f0f4f8;padding-bottom:100px}
+.section{background:white;margin:0 6px 6px;border-radius:10px;box-shadow:0 1px 3px rgba(0,0,0,.07);overflow:hidden}
+.sec-hd{display:flex;align-items:center;justify-content:space-between;padding:5px 10px;background:#F9FAFB;font-size:12px;font-weight:700;color:#6B7280;border-bottom:1px solid #f0f0f0}
+.row{display:flex;align-items:center;gap:4px;padding:4px 8px;border-bottom:1px solid #f5f5f5;font-size:13px}
+.row:last-child{border-bottom:none}
+.memo-lbl{font-size:10px;flex-shrink:0;cursor:pointer;padding:1px 3px;white-space:nowrap;color:#D1D5DB}
+.memo-lbl.has{color:#92400E}
+.memo-inp{font-size:10px;border-bottom:1px solid #FDE68A;border-top:none;border-left:none;border-right:none;outline:none;color:#92400E;background:transparent;flex-shrink:0;width:80px}
+.lbtn{font-size:11px;flex-shrink:0;border:none;background:transparent;cursor:pointer;padding:0;color:#D1D5DB}
+</style>
+</head>
+<body>
+<div style="max-width:500px;margin:0 auto">
+<div style="display:flex;align-items:center;justify-content:space-between;padding:8px 10px 4px">
+  <h1 style="font-size:16px;font-weight:900;color:#1a1a1a">✉️ 메일</h1>
+  <span id="mlCnt" style="font-size:11px;color:#9CA3AF"></span>
+</div>
+
+<div class="section">
+  <div id="mlTabs" style="display:flex;gap:4px;align-items:center;padding:3px 8px;background:#F9FAFB;border-bottom:1px solid #f0f0f0;flex-wrap:wrap"></div>
+  <div id="mlList"><p style="font-size:12px;color:#9CA3AF;text-align:center;padding:10px">불러오는 중...</p></div>
+</div>
+</div>
+
+{% include 'pd_nav.html' %}
+
+<script>
+const allEmails = {{ emails | tojson }};
+const allStats = {{ stats | tojson }};
+let mlFilter = Object.keys(allStats)[0] || '';
+
+document.getElementById('mlCnt').textContent = allEmails.length + '개';
+renderMlTabs();
+renderMlList();
+
+function renderMlTabs(){
+    const tb=document.getElementById('mlTabs');tb.innerHTML='';
+    const nameMap={'center.csv@gmail.com':'center','good2340@gmail.com':'good','whaseungltd@gmail.com':'whaseung'};
+    Object.entries(allStats).forEach(([email,s])=>{
+        const btn=document.createElement('button');
+        btn.style.cssText='font-size:10px;padding:1px 5px;border-radius:3px;border:1px solid #D1D5DB;cursor:pointer;'+(mlFilter===email?'background:#2563EB;color:#fff':'background:#fff;color:#374151');
+        btn.textContent=(nameMap[email]||email.slice(0,6))+'('+s.unread+'/'+s.total+')';
+        btn.onclick=()=>{mlFilter=email;renderMlTabs();renderMlList();};
+        tb.appendChild(btn);
+    });
+}
+
+function renderMlList(){
+    const el=document.getElementById('mlList');
+    const ms=mlFilter?allEmails.filter(m=>m.account_email===mlFilter):allEmails;
+    if(!ms.length){el.innerHTML='<p style="font-size:12px;color:#9CA3AF;text-align:center;padding:6px">없음</p>';return;}
+    el.innerHTML='';
+    ms.forEach(m=>{
+        const wrap=document.createElement('div');
+        const row=document.createElement('div');row.className='row';
+
+        const sdBtn=document.createElement('button');
+        sdBtn.style.cssText='font-size:10px;color:#2563EB;border-bottom:1px solid #BFDBFE;border-top:none;border-left:none;border-right:none;background:transparent;cursor:pointer;padding:0;white-space:nowrap;flex-shrink:0';
+        sdBtn.textContent=m.scheduled_date?(m.scheduled_date.slice(5)+(m.scheduled_time?' '+m.scheduled_time:'')):'예정';
+        sdBtn.onclick=(ev)=>{
+            ev.stopPropagation();
+            const fp=document.createElement('input');
+            const br=sdBtn.getBoundingClientRect();
+            fp.style='position:fixed;opacity:0;width:1px;left:'+br.left+'px;top:'+br.bottom+'px';
+            document.body.appendChild(fp);
+            flatpickr(fp,{enableTime:true,dateFormat:'Y-m-d H:i',time_24hr:true,minuteIncrement:30,
+                defaultDate:m.scheduled_date?m.scheduled_date+' '+(m.scheduled_time||'09:00'):new Date(),
+                onClose(ds){fp.remove();if(!ds.length)return;
+                    const d=ds[0];
+                    const nd=d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
+                    const nt=String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0');
+                    m.scheduled_date=nd;m.scheduled_time=nt;
+                    sdBtn.textContent=nd.slice(5)+' '+nt;sdBtn.style.fontWeight='700';
+                    fetch('/emails/update',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({mail_pk:m.mail_pk,scheduled_date:nd,scheduled_time:nt})});
+                }
+            }).open();
+        };
+        row.appendChild(sdBtn);
+
+        const memoEl=document.createElement('span');
+        memoEl.className='memo-lbl'+(m.memo?' has':'');
+        memoEl.textContent=m.memo||'기록';
+        memoEl.onclick=(ev)=>{
+            ev.stopPropagation();
+            memoEl.style.display='none';
+            const inp=document.createElement('input');inp.type='text';inp.className='memo-inp';inp.value=m.memo||'';
+            inp.onblur=()=>{
+                m.memo=inp.value;
+                fetch('/emails/update',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({mail_pk:m.mail_pk,memo:inp.value})});
+                memoEl.textContent=inp.value||'기록';
+                memoEl.className='memo-lbl'+(inp.value?' has':'');
+                memoEl.style.display='';inp.remove();
+            };
+            inp.onkeydown=(e)=>{if(e.key==='Enter')inp.blur();};
+            row.insertBefore(inp,memoEl.nextSibling);inp.focus();
+        };
+        row.appendChild(memoEl);
+
+        const isUnread=m.label_ids&&m.label_ids.includes('UNREAD');
+        const sb=document.createElement('span');
+        sb.style.cssText='font-size:12px;flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;cursor:pointer'+(m.scheduled_date?';font-weight:700;color:#1d4ed8':(isUnread?';font-weight:700':''));
+        sb.textContent=m.subject||'';
+        sb.onclick=(e)=>{e.stopPropagation();location.href='/email/'+m.mail_pk;};
+        row.appendChild(sb);
+
+        const acts=document.createElement('div');acts.style.cssText='display:flex;gap:1px;flex-shrink:0';
+        [['📦','archive'],['✓','read'],['🗑️','del']].forEach(([icon,act])=>{
+            const b=document.createElement('button');b.textContent=icon;
+            b.style.cssText='border:none;background:transparent;cursor:pointer;font-size:11px;padding:0';
+            b.onclick=async(ev)=>{ev.stopPropagation();
+                if(act==='archive'){await fetch('/emails/archive',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({mail_pk:m.mail_pk,message_id:m.message_id,account_email:m.account_email})});wrap.remove();}
+                else if(act==='read'){await fetch('/emails/read',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({message_id:m.message_id})});b.style.color='#10B981';}
+                else if(act==='del'){if(confirm('삭제?')){await fetch('/emails/delete',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({mail_pk:m.mail_pk,message_id:m.message_id})});wrap.remove();}}
+            };
+            acts.appendChild(b);
+        });
+        row.appendChild(acts);
+        wrap.appendChild(row);
+        el.appendChild(wrap);
+    });
+}
+</script>
+</body>
+</html>
+<!-- v1.0.0 (2026-06-09) pd_emaillists.html 신설 -->

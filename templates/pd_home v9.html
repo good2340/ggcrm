@@ -1,0 +1,407 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>PD v1.0.2</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/flatpickr/dist/flatpickr.min.css">
+<script src="https://cdn.jsdelivr.net/npm/flatpickr"></script>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:sans-serif;background:#f0f4f8;padding-bottom:100px}
+.section{background:white;margin:0 6px 6px;border-radius:10px;box-shadow:0 1px 3px rgba(0,0,0,.07);overflow:hidden}
+.sec-hd{display:flex;align-items:center;justify-content:space-between;padding:5px 10px;background:#F9FAFB;font-size:12px;font-weight:700;color:#6B7280;border-bottom:1px solid #f0f0f0}
+.row{display:flex;align-items:center;gap:4px;padding:4px 8px;border-bottom:1px solid #f5f5f5;font-size:13px}
+.row:last-child{border-bottom:none}
+.dh{font-size:12px;font-weight:700;color:#6B7280;padding:3px 8px 2px;background:#F9FAFB;border-top:1px solid #f0f0f0}
+.circle{width:16px;height:16px;border-radius:50%;border:2px solid #D1D5DB;flex-shrink:0;cursor:pointer;display:flex;align-items:center;justify-content:center;font-size:9px}
+.circle.done{background:#10B981;border-color:#10B981;color:white}
+.tbadge{font-size:10px;padding:1px 4px;border-radius:4px;background:#EFF6FF;color:#2563EB;font-weight:700;flex-shrink:0;cursor:pointer;white-space:nowrap}
+.dbadge{font-size:10px;padding:1px 4px;border-radius:4px;background:#FEF3C7;color:#92400E;font-weight:700;flex-shrink:0;cursor:pointer;white-space:nowrap}
+.title-lnk{font-size:12px;flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;cursor:pointer;color:#111}
+.title-lnk:hover{color:#2563EB}
+.done-t{text-decoration:line-through;opacity:.5}
+.memo-lbl{font-size:10px;flex-shrink:0;cursor:pointer;padding:1px 3px;white-space:nowrap;color:#D1D5DB}
+.memo-lbl.has{color:#92400E}
+.memo-inp{font-size:10px;border-bottom:1px solid #FDE68A;border-top:none;border-left:none;border-right:none;outline:none;color:#92400E;background:transparent;flex-shrink:0;width:80px}
+.lbtn{font-size:11px;flex-shrink:0;border:none;background:transparent;cursor:pointer;padding:0;color:#D1D5DB}
+/* 하단 2단 네비 */
+.dnav{position:fixed;bottom:50px;left:0;right:0;background:white;border-top:1px solid #e5e7eb;z-index:49;padding:4px 8px;display:flex;align-items:center;gap:6px}
+.bnav{position:fixed;bottom:0;left:0;right:0;background:white;border-top:1px solid #E5E7EB;display:flex;z-index:50;height:50px}
+.bnav a{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;font-size:9px;color:#6B7280;text-decoration:none;gap:1px}
+.ni{font-size:18px;line-height:1}
+.nbtn{padding:3px 10px;font-size:12px;font-weight:700;border-radius:8px;border:none;cursor:pointer}
+.nbtn.on{background:#2563EB;color:white}
+.nbtn:not(.on){background:#E5E7EB;color:#6B7280}
+/* 메뉴 팝업 */
+.menu-popup{display:none;position:fixed;bottom:100px;left:50%;transform:translateX(-50%);background:white;border-radius:12px;box-shadow:0 4px 20px rgba(0,0,0,.15);z-index:100;padding:8px;min-width:200px}
+.menu-popup.open{display:block}
+.menu-overlay{display:none;position:fixed;inset:0;z-index:99}
+.menu-overlay.open{display:block}
+.menu-item{display:block;padding:10px 16px;font-size:14px;color:#111;text-decoration:none;border-radius:8px}
+.menu-item:hover{background:#F3F4F6}
+</style>
+</head>
+<body>
+<div style="max-width:500px;margin:0 auto">
+
+<!-- 헤더 -->
+<div style="display:flex;align-items:center;justify-content:space-between;padding:8px 10px 4px">
+<h1 style="font-size:18px;font-weight:900;color:#1a1a1a">PD <span style="font-size:11px;font-weight:400;color:#9CA3AF">(v1.0.2)</span></h1>
+<div>
+{% if auth_status == '인증 완료' %}
+<a href="/login" style="font-size:11px;color:#059669;font-weight:700;background:#ECFDF5;padding:3px 8px;border-radius:8px;text-decoration:none;margin-right:4px">계정추가</a>
+<a href="/logout" style="font-size:11px;color:#9CA3AF;text-decoration:underline">로그아웃</a>
+{% else %}
+<a href="/login" style="font-size:11px;color:#2563EB;font-weight:700;background:#EFF6FF;padding:3px 8px;border-radius:8px;text-decoration:none">로그인</a>
+{% endif %}
+</div>
+</div>
+
+<!-- 일정/할일 섹션 -->
+<div class="section">
+<div class="sec-hd"><span>📅 일정/할일</span><span id="evCnt" style="font-weight:400;color:#9CA3AF"></span></div>
+<div id="evList"><p style="font-size:12px;color:#9CA3AF;text-align:center;padding:10px">-</p></div>
+</div>
+
+<!-- 메일 섹션 -->
+<div class="section">
+<div class="sec-hd"><span>✉️ 메일</span><span id="mlCnt" style="font-weight:400;color:#9CA3AF"></span></div>
+<div id="mlTabs" style="display:flex;gap:4px;align-items:center;padding:3px 8px;background:#F9FAFB;border-bottom:1px solid #f0f0f0;flex-wrap:wrap"></div>
+<div id="mlList"><p style="font-size:12px;color:#9CA3AF;text-align:center;padding:10px">-</p></div>
+</div>
+
+</div>
+
+{% include 'pd_nav.html' %}
+
+<script>
+let off=0;
+function h(s){return (s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');}
+
+/* ── 주간 유틸 ── */
+function weekDates(o){
+  const today=new Date();const dow=today.getDay()||7;
+  const mon=new Date(today);mon.setDate(today.getDate()-(dow-1)+(o*7));
+  const dates=[];for(let i=0;i<7;i++){const d=new Date(mon);d.setDate(mon.getDate()+i);dates.push(d);}
+  return dates;
+}
+function dateStr(d){return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');}
+function dl(o){const ds=weekDates(o);return (ds[0].getMonth()+1)+'/'+ds[0].getDate()+' ~ '+(ds[6].getMonth()+1)+'/'+ds[6].getDate();}
+function go(o){
+  off=o;
+  ['nb0','nb1','nb2'].forEach((id,i)=>{const el=document.getElementById(id);if(el)el.classList.toggle('on',i-1===o);});
+  document.getElementById('ndlabel').textContent=dlNav(o);
+  loadEv();
+}
+
+/* ── 일정/할일 로드 ── */
+async function loadEv(){
+  const el=document.getElementById('evList');
+  el.innerHTML='<p style="font-size:12px;color:#9CA3AF;text-align:center;padding:10px">불러오는 중...</p>';
+  try{
+    const r=await fetch('/schedule?week='+off);
+    const data=await r.json();
+    const todayStr=dateStr(new Date());
+    const dayNames=['일','월','화','수','목','금','토'];
+    const allItems=[];
+
+    // 일정
+    (data.events||[]).forEach(e=>{
+      const dt=e.start_dt||'';
+      const dateOnly=dt.slice(0,10);
+      const tIdx=dt.indexOf('T');
+      const timeOnly=tIdx>-1?dt.slice(tIdx+1,tIdx+6):'';
+      e._date=dateOnly; e._time=timeOnly; e._type='event';
+      e._sortKey=dateOnly+'T'+(timeOnly||'99:99');
+      allItems.push(e);
+    });
+
+    // 할일
+    (data.tasks||[]).forEach(t=>{
+      const due=t.due_date||'';
+      if(due&&due<todayStr&&off!==0) return; // 밀린 할일: 금주에서만
+      const tdate=(off===0&&due&&due<todayStr)?todayStr:(due||todayStr);
+      t._date=tdate; t._type='task'; t._done=(t.status==='completed');
+      t._sortKey=tdate+'T99:99';
+      allItems.push(t);
+    });
+
+    // 중복제거(할일) + 정렬
+    const seen=new Set();
+    const deduped=allItems.filter(e=>{
+      if(e._type!=='task') return true;
+      if(seen.has(e.task_id)) return false;
+      seen.add(e.task_id); return true;
+    });
+    deduped.sort((a,b)=>a._sortKey.localeCompare(b._sortKey));
+
+    const tot=deduped.length;
+    document.getElementById('evCnt').textContent=tot+'개';
+    if(!tot){el.innerHTML='<p style="font-size:12px;color:#9CA3AF;text-align:center;padding:10px">없음</p>';return;}
+    el.innerHTML='';
+    let curDate='';
+
+    deduped.forEach(e=>{
+      // 날짜 헤더
+      if(e._date!==curDate){
+        curDate=e._date;
+        const dd=new Date(e._date+'T00:00:00');
+        const dh=document.createElement('div');dh.className='dh';
+        dh.textContent=(dd.getMonth()+1)+'/'+dd.getDate()+' ('+dayNames[dd.getDay()]+')'+(e._date===todayStr?' ★':'');
+        el.appendChild(dh);
+      }
+
+      if(e._type==='event'){
+        const done=e.is_done==1;
+        const row=document.createElement('div');row.className='row';
+        if(done) row.style.opacity='0.45';
+
+        // 완료 원
+        const c=document.createElement('div');c.className='circle'+(done?' done':'');c.textContent=done?'✓':'';
+        c.onclick=()=>togEv(c,row,titleEl,e.event_id,done);
+        row.appendChild(c);
+
+        // 시간 뱃지
+        const tb=document.createElement('span');tb.className='tbadge';tb.textContent=e._time||'종일';
+        tb.onclick=()=>pickEv(e.event_id,e._date+' '+(e._time||'00:00'),tb);
+        row.appendChild(tb);
+
+        // 제목
+        const titleEl=document.createElement('span');titleEl.className='title-lnk'+(done?' done-t':'');
+        titleEl.textContent=e.title||'';
+        if(e.is_recurring==1) titleEl.style.color='#7C3AED';
+        titleEl.onclick=()=>location.href='/calendar/'+e.event_id;
+        row.appendChild(titleEl);
+
+        // 삭제
+        const db=document.createElement('button');db.className='lbtn';db.textContent='🗑️';
+        db.onclick=()=>{if(confirm('삭제?')){fetch('/schedule/delete',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({event_id:e.event_id,account_email:e.account_email})});row.remove();}};
+        row.appendChild(db);
+        el.appendChild(row);
+
+      } else {
+        const done=e._done;
+        const row=document.createElement('div');row.className='row';
+        if(done) row.style.opacity='0.45';
+
+        // 완료 원
+        const c=document.createElement('div');c.className='circle'+(done?' done':'');c.textContent=done?'✓':'';
+        c.onclick=()=>togTk(c,row,titleEl,e.list_id,e.task_id,e.account_email,done);
+        row.appendChild(c);
+
+        // 날짜 뱃지
+        if(e.due_date){
+          const db2=document.createElement('span');db2.className='dbadge';db2.textContent=e.due_date.slice(5);
+          db2.onclick=()=>pickTk(e.list_id,e.task_id,e.due_date,db2,e.account_email);
+          row.appendChild(db2);
+        }
+
+        // 제목
+        const titleEl=document.createElement('span');titleEl.className='title-lnk'+(done?' done-t':'');
+        titleEl.textContent=e.title||'';
+        titleEl.onclick=()=>location.href='/tasks/'+e.task_id;
+        row.appendChild(titleEl);
+
+        // 삭제
+        const db=document.createElement('button');db.className='lbtn';db.textContent='🗑️';
+        db.onclick=async()=>{if(!confirm('삭제?'))return;await fetch('/tasks/delete',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({list_id:e.list_id,task_id:e.task_id,account_email:e.account_email})});row.remove();};
+        row.appendChild(db);
+        el.appendChild(row);
+      }
+    });
+  }catch(ex){
+    el.innerHTML='<p style="font-size:12px;color:#E11D48;text-align:center;padding:10px">오류: '+ex.message+'</p>';
+  }
+}
+
+/* ── 메일 로드 ── */
+let mlAllData=[], mlStats={}, mlFilter='center.csv@gmail.com';
+
+async function loadMl(){
+  const el=document.getElementById('mlList');
+  el.innerHTML='<p style="font-size:12px;color:#9CA3AF;text-align:center;padding:10px">불러오는 중...</p>';
+  try{
+    const r=await fetch('/emails');
+    const data=await r.json();
+    mlAllData=data.emails||[];
+    mlStats=data.stats||{};
+    document.getElementById('mlCnt').textContent=mlAllData.length+'개';
+    renderMlTabs();
+    renderMlList();
+  }catch(ex){
+    el.innerHTML='<p style="font-size:12px;color:#E11D48;text-align:center;padding:10px">오류</p>';
+  }
+}
+
+function renderMlTabs(){
+  const tb=document.getElementById('mlTabs');tb.innerHTML='';
+  const nameMap={'center.csv@gmail.com':'center','good2340@gmail.com':'good','whaseungltd@gmail.com':'whaseung'};
+  Object.entries(mlStats).forEach(([email,s])=>{
+    const btn=document.createElement('button');
+    btn.style.cssText='font-size:10px;padding:1px 5px;border-radius:3px;border:1px solid #D1D5DB;cursor:pointer;'+(mlFilter===email?'background:#2563EB;color:#fff':'background:#fff;color:#374151');
+    btn.textContent=(nameMap[email]||email.slice(0,6))+'('+s.unread+'/'+s.total+')';
+    btn.onclick=()=>{mlFilter=email;renderMlTabs();renderMlList();};
+    tb.appendChild(btn);
+  });
+}
+
+function renderMlList(){
+  const el=document.getElementById('mlList');
+  const ms=mlFilter?mlAllData.filter(m=>m.account_email===mlFilter):mlAllData;
+  if(!ms.length){el.innerHTML='<p style="font-size:12px;color:#9CA3AF;text-align:center;padding:6px">없음</p>';return;}
+  el.innerHTML='';
+  ms.forEach(m=>{
+    const wrap=document.createElement('div');
+    const row=document.createElement('div');row.className='row';
+
+    // 예정일 버튼
+    const sdBtn=document.createElement('button');
+    sdBtn.style.cssText='font-size:10px;color:#2563EB;border-bottom:1px solid #BFDBFE;border-top:none;border-left:none;border-right:none;background:transparent;cursor:pointer;padding:0;white-space:nowrap;flex-shrink:0';
+    sdBtn.textContent=m.scheduled_date?(m.scheduled_date.slice(5)+(m.scheduled_time?' '+m.scheduled_time:'')):'예정';
+    sdBtn.onclick=(ev)=>{
+      ev.stopPropagation();
+      const fp=document.createElement('input');
+      const br=sdBtn.getBoundingClientRect();
+      fp.style='position:fixed;opacity:0;width:1px;left:'+br.left+'px;top:'+br.bottom+'px';
+      document.body.appendChild(fp);
+      flatpickr(fp,{enableTime:true,dateFormat:'Y-m-d H:i',time_24hr:true,minuteIncrement:30,
+        defaultDate:m.scheduled_date?m.scheduled_date+' '+(m.scheduled_time||'09:00'):new Date(),
+        onClose(ds){fp.remove();if(!ds.length)return;
+          const d=ds[0];
+          const nd=d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
+          const nt=String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0');
+          m.scheduled_date=nd;m.scheduled_time=nt;
+          sdBtn.textContent=nd.slice(5)+' '+nt;sdBtn.style.fontWeight='700';
+          fetch('/emails/update',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({mail_pk:m.mail_pk,scheduled_date:nd,scheduled_time:nt})});
+        }
+      }).open();
+    };
+    row.appendChild(sdBtn);
+
+    // 기록
+    const memoEl=document.createElement('span');
+    memoEl.className='memo-lbl'+(m.memo?' has':'');
+    memoEl.textContent=m.memo||'기록';
+    memoEl.onclick=(ev)=>{
+      ev.stopPropagation();
+      memoEl.style.display='none';
+      const inp=document.createElement('input');inp.type='text';inp.className='memo-inp';inp.value=m.memo||'';
+      inp.onblur=()=>{
+        m.memo=inp.value;
+        fetch('/emails/update',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({mail_pk:m.mail_pk,memo:inp.value})});
+        memoEl.textContent=inp.value||'기록';
+        memoEl.className='memo-lbl'+(inp.value?' has':'');
+        memoEl.style.display='';inp.remove();
+      };
+      inp.onkeydown=(e)=>{if(e.key==='Enter')inp.blur();};
+      row.insertBefore(inp,memoEl.nextSibling);inp.focus();
+    };
+    row.appendChild(memoEl);
+
+    // 제목
+    const isUnread=m.label_ids&&m.label_ids.includes('UNREAD');
+    const sb=document.createElement('span');
+    sb.style.cssText='font-size:12px;flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;cursor:pointer'+(m.scheduled_date?';font-weight:700;color:#1d4ed8':(isUnread?';font-weight:700':''));
+    sb.textContent=m.subject||'';
+    sb.onclick=(e)=>{e.stopPropagation();location.href='/email/'+m.mail_pk;};
+    row.appendChild(sb);
+
+    // 액션 버튼
+    const acts=document.createElement('div');acts.style.cssText='display:flex;gap:1px;flex-shrink:0';
+    [['📦','archive'],['✓','read'],['🗑️','del']].forEach(([icon,act])=>{
+      const b=document.createElement('button');b.textContent=icon;
+      b.style.cssText='border:none;background:transparent;cursor:pointer;font-size:11px;padding:0';
+      b.onclick=async(ev)=>{ev.stopPropagation();
+        if(act==='archive'){await fetch('/emails/archive',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({mail_pk:m.mail_pk,message_id:m.message_id,account_email:m.account_email})});wrap.remove();}
+        else if(act==='read'){await fetch('/emails/read',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({message_id:m.message_id})});b.style.color='#10B981';}
+        else if(act==='del'){if(confirm('삭제?')){await fetch('/emails/delete',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({mail_pk:m.mail_pk,message_id:m.message_id})});wrap.remove();}}
+      };
+      acts.appendChild(b);
+    });
+    row.appendChild(acts);
+    wrap.appendChild(row);
+    el.appendChild(wrap);
+  });
+}
+
+/* ── 완료 토글 ── */
+function togEv(c,row,titleEl,evId,curDone){
+  const d=c.classList.contains('done');
+  c.classList.toggle('done',!d);c.textContent=d?'':'✓';
+  row.style.opacity=d?'1':'0.45';
+  if(titleEl) titleEl.style.textDecoration=d?'':'line-through';
+  fetch('/schedule/toggle-done',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({event_id:evId,done:!d})});
+}
+function togTk(c,row,titleEl,lid,tid,acct,curDone){
+  const d=c.classList.contains('done');
+  c.classList.toggle('done',!d);c.textContent=d?'':'✓';
+  row.style.opacity=d?'1':'0.45';
+  if(titleEl) titleEl.style.textDecoration=d?'':'line-through';
+  fetch('/tasks/toggle',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({list_id:lid,task_id:tid,status:d?'needsAction':'completed',account_email:acct})});
+}
+
+/* ── 날짜 변경 ── */
+function pickEv(id,dt,badge){
+  const i=document.createElement('input');const br=badge.getBoundingClientRect();
+  i.style='position:fixed;opacity:0;width:1px;left:'+br.left+'px;top:'+br.bottom+'px';
+  document.body.appendChild(i);
+  flatpickr(i,{enableTime:true,dateFormat:'Y-m-d H:i',defaultDate:dt,time_24hr:true,minuteIncrement:30,
+    onClose(ds){i.remove();if(!ds.length)return;
+      const d=ds[0];
+      const nd=d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
+      const nt=String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0');
+      badge.textContent=nt;
+      const start_dt=nd+'T'+nt+':00';
+      const endD=new Date(d.getTime()+60*60*1000);
+      const end_dt=endD.getFullYear()+'-'+String(endD.getMonth()+1).padStart(2,'0')+'-'+String(endD.getDate()).padStart(2,'0')+'T'+String(endD.getHours()).padStart(2,'0')+':'+String(endD.getMinutes()).padStart(2,'0')+':00';
+      fetch('/schedule/update',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({event_id:id,start_dt:start_dt,end_dt:end_dt})});
+    }
+  }).open();
+}
+function pickTk(lid,tid,cur,badge,acct){
+  const i=document.createElement('input');const br=badge.getBoundingClientRect();
+  i.style='position:fixed;opacity:0;width:1px;left:'+br.left+'px;top:'+br.bottom+'px';
+  document.body.appendChild(i);
+  flatpickr(i,{dateFormat:'Y-m-d',defaultDate:cur||new Date(),
+    onClose(ds){i.remove();if(!ds.length)return;
+      const d=ds[0];
+      const nd=d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
+      badge.textContent=nd.slice(5);
+      fetch('/tasks/update',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({list_id:lid,task_id:tid,date:nd,account_email:acct})});
+    }
+  }).open();
+}
+
+/* ── 메뉴/씽크 팝업 ── */
+function toggleMenu(){document.getElementById('menuPopup').classList.toggle('open');document.getElementById('menuOverlay').classList.toggle('open');}
+function closeMenu(){document.getElementById('menuPopup').classList.remove('open');document.getElementById('menuOverlay').classList.remove('open');}
+function toggleSync(){document.getElementById('syncPopup').classList.toggle('open');document.getElementById('syncOverlay').classList.toggle('open');}
+function closeSyncMenu(){document.getElementById('syncPopup').classList.remove('open');document.getElementById('syncOverlay').classList.remove('open');}
+
+async function doSync(type){
+  closeSyncMenu();
+  const ni=document.querySelector('.bnav a:last-child .ni');
+  if(ni) ni.textContent='⏳';
+  try{
+    const r=await fetch('/sync/'+type);
+    const d=await r.json();
+    if(ni) ni.textContent=d.ok?'✅':'❌';
+    setTimeout(()=>{if(ni) ni.textContent='🔄';},2000);
+    loadEv(); loadMl();
+  }catch(e){
+    if(ni) ni.textContent='❌';
+    setTimeout(()=>{if(ni) ni.textContent='🔄';},2000);
+  }
+}
+
+/* ── 초기 로드 ── */
+document.getElementById('ndlabel').textContent=dlNav(0);
+loadEv();
+loadMl();
+</script>
+</body>
+</html>
+<!-- v1.0.0 (2026-06-05) pd_home.html 신설 - 구조만, API 미연결 -->
+<!-- v1.0.1 (2026-06-05) toggleSync/doSync 구현, 씽크 팝업 연결 -->
+<!-- v1.0.2 (2026-06-06) /schedule /emails DB 연결, 일정/할일/메일 표시 -->

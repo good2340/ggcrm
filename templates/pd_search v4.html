@@ -1,0 +1,251 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>PD 검색</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:sans-serif;background:#f0f4f8;padding-bottom:110px}
+.search-bar{position:sticky;top:0;background:white;z-index:10;padding:8px 10px;box-shadow:0 1px 3px rgba(0,0,0,.07)}
+.search-inp-wrap{display:flex;align-items:center;background:#F3F4F6;border-radius:12px;padding:6px 12px;gap:6px}
+.search-inp{flex:1;border:none;outline:none;background:transparent;font-size:14px;color:#111}
+.search-clear{border:none;background:transparent;color:#9CA3AF;cursor:pointer;font-size:18px;line-height:1}
+.tabs{display:flex;border-bottom:1px solid #E5E7EB;background:white}
+.tab{flex:1;padding:6px;font-size:12px;font-weight:700;border:none;border-bottom:2px solid transparent;color:#9CA3AF;background:none;cursor:pointer}
+.tab.on{color:#2563EB;border-bottom-color:#2563EB}
+.card{background:white;margin:8px 8px 0;border-radius:12px;box-shadow:0 1px 3px rgba(0,0,0,.07);overflow:hidden}
+.card-hd{font-size:11px;font-weight:700;color:#6B7280;padding:6px 12px;background:#F9FAFB;border-bottom:1px solid #f0f0f0}
+.row{display:flex;align-items:center;gap:6px;padding:6px 10px;border-bottom:1px solid #f5f5f5;font-size:12px;cursor:pointer}
+.row:last-child{border-bottom:none}
+.row:active{background:#F9FAFB}
+.name{font-weight:700;color:#1d4ed8;flex-shrink:0;max-width:80px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.company{color:#6B7280;flex-shrink:0;max-width:80px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:11px}
+.phones{display:flex;gap:4px;flex-wrap:wrap;flex:1}
+.ph{color:#059669;font-weight:600;text-decoration:none;font-size:11px}
+.em{color:#9333ea;font-weight:600;text-decoration:none;font-size:11px}
+.badge{font-size:10px;padding:1px 5px;border-radius:4px;font-weight:700;flex-shrink:0}
+.badge-green{background:#ECFDF5;color:#059669}
+.badge-blue{background:#EFF6FF;color:#2563EB}
+.badge-yellow{background:#FEF3C7;color:#92400E}
+.badge-gray{background:#F3F4F6;color:#6B7280}
+.badge-red{background:#FFF1F2;color:#E11D48}
+.title-lnk{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#111;font-size:12px}
+.actions{display:flex;gap:3px;flex-shrink:0}
+.act-btn{font-size:10px;padding:1px 5px;border-radius:4px;text-decoration:none;font-weight:700}
+.empty{text-align:center;color:#9CA3AF;font-size:12px;padding:30px 0}
+</style>
+</head>
+<body>
+
+<div class="search-bar">
+  <div style="display:flex;align-items:center;gap:8px;margin-bottom:6px">
+    <a href="/" style="color:#6B7280;font-size:14px;text-decoration:none">←</a>
+    <div class="search-inp-wrap" style="flex:1">
+      <span style="color:#9CA3AF">🔍</span>
+      <input class="search-inp" id="searchInp" type="text" placeholder="이름, 전화, 이메일, 일정..." 
+             value="{{ q }}" autofocus>
+      <button class="search-clear" id="clearBtn" style="display:none">×</button>
+    </div>
+  </div>
+  <div class="tabs" id="tabs" style="display:none">
+    <button class="tab on" data-tab="all">전체</button>
+    <button class="tab" data-tab="contacts">주소록</button>
+    <button class="tab" data-tab="events">일정</button>
+    <button class="tab" data-tab="tasks">할일</button>
+  </div>
+  <div style="display:flex;gap:6px;padding:4px 0 2px">
+    <button onclick="if(selectedIds.size)window.open('/search/compare?mode=merge&ids='+[...selectedIds].join(','),'_blank')" style="flex:1;padding:5px;background:#8B5CF6;color:white;border:none;border-radius:8px;font-size:11px;font-weight:700;cursor:pointer">🔀 병합</button>
+    <button onclick="if(selectedIds.size)window.open('/search/compare?mode=delete&ids='+[...selectedIds].join(','),'_blank')" style="flex:1;padding:5px;background:#E11D48;color:white;border:none;border-radius:8px;font-size:11px;font-weight:700;cursor:pointer">🗑 삭제</button>
+    <button onclick="if(selectedIds.size)window.open('/search/compare?mode=share&ids='+[...selectedIds].join(','),'_blank')" style="flex:1;padding:5px;background:#059669;color:white;border:none;border-radius:8px;font-size:11px;font-weight:700;cursor:pointer">📤 공유</button>
+    <button onclick="goEventFromSearch()" style="flex:1;padding:5px;background:#0ea5e9;color:white;border:none;border-radius:8px;font-size:11px;font-weight:700;cursor:pointer">📅 일정</button>
+    <button onclick="goTaskFromSearch()" style="flex:1;padding:5px;background:#f59e0b;color:white;border:none;border-radius:8px;font-size:11px;font-weight:700;cursor:pointer">✅ 할일</button>
+  </div>
+</div>
+
+<div id="resultArea">
+  <p class="empty">검색어를 입력하세요</p>
+</div>
+
+{% include 'pd_nav.html' %}
+
+<script>
+let curTab='all', lastData={}, timer=null, selectedIds=new Set();
+
+const inp=document.getElementById('searchInp');
+const clearBtn=document.getElementById('clearBtn');
+const tabs=document.getElementById('tabs');
+const area=document.getElementById('resultArea');
+
+function h(s){return (s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');}
+
+function fmtPhone(p){
+  if(!p) return '';
+  let d=p.replace(/\D/g,'');
+  if(d.startsWith('82')) d='0'+d.slice(2);
+  if(d.startsWith('02')){
+    if(d.length===9) return d.replace(/(\d{2})(\d{3})(\d{4})/,'$1-$2-$3');
+    if(d.length===10) return d.replace(/(\d{2})(\d{4})(\d{4})/,'$1-$2-$3');
+  }
+  if(d.length===11) return d.replace(/(\d{3})(\d{4})(\d{4})/,'$1-$2-$3');
+  if(d.length===10) return d.replace(/(\d{3})(\d{3,4})(\d{4})/,'$1-$2-$3');
+  return p;
+}
+
+inp.addEventListener('input',()=>{
+  clearBtn.style.display=inp.value?'':'none';
+  clearTimeout(timer);
+  if(!inp.value.trim()){
+    area.innerHTML='<p class="empty">검색어를 입력하세요</p>';
+    tabs.style.display='none';
+    return;
+  }
+  timer=setTimeout(()=>doSearch(inp.value.trim()),350);
+});
+
+clearBtn.addEventListener('click',()=>{
+  inp.value='';clearBtn.style.display='none';
+  area.innerHTML='<p class="empty">검색어를 입력하세요</p>';
+  tabs.style.display='none';
+  inp.focus();
+});
+
+document.querySelectorAll('.tab').forEach(btn=>{
+  btn.addEventListener('click',()=>{
+    document.querySelectorAll('.tab').forEach(b=>b.classList.remove('on'));
+    btn.classList.add('on');
+    curTab=btn.dataset.tab;
+    render(lastData);
+  });
+});
+
+async function doSearch(q){
+  area.innerHTML='<p class="empty">검색 중...</p>';
+  try{
+    const r=await fetch('/search/api?q='+encodeURIComponent(q));
+    const data=await r.json();
+    lastData=data;
+    tabs.style.display='flex';
+    render(data);
+  }catch(e){
+    area.innerHTML='<p class="empty" style="color:#E11D48">오류: '+e.message+'</p>';
+  }
+}
+
+function render(data){
+  const contacts=data.contacts||[];
+  const events=data.events||[];
+  const tasks=data.tasks||[];
+  const tot=contacts.length+events.length+tasks.length;
+  if(!tot){area.innerHTML='<p class="empty">결과 없음</p>';return;}
+  let html='';
+
+  // 주소록
+  if((curTab==='all'||curTab==='contacts')&&contacts.length){
+    html+=`<div class="card"><div class="card-hd">👥 주소록 ${contacts.length}건</div>`;
+    selectedIds=new Set();
+    contacts.forEach(c=>{
+      const phones=c.phones.map(p=>`<a class="ph" href="tel:${p.replace(/\D/g,'')}">${fmtPhone(p)}</a>`).join(' ');
+      const emails=c.emails.map(e=>`<a class="em" href="https://mail.google.com/mail/?view=cm&to=${e}" target="_blank">${e}</a>`).join(' ');
+      html+=`<div class="row">
+        <input type="checkbox" class="s-chk" data-id="${c.contact_id}" style="flex-shrink:0" onclick="event.stopPropagation();selectedIds.has(this.dataset.id)?selectedIds.delete(this.dataset.id):selectedIds.add(this.dataset.id);document.getElementById('actionBar').style.display=selectedIds.size>0?'flex':'none'">
+        <span class="name" onclick="location.href='/contacts/${encodeURIComponent(c.contact_id)}'">${h(c.name||'(이름없음)')}</span>
+        <span class="company">${h(c.company||'')}</span>
+        <span class="phones">${phones} ${emails}</span>
+        ${c.sales_status?`<span class="badge badge-blue">${h(c.sales_status)}</span>`:''}
+      </div>`;
+    });
+    html+=`</div>`;
+  }
+
+  // 일정
+  if((curTab==='all'||curTab==='events')&&events.length){
+    html+=`<div class="card"><div class="card-hd">📅 일정 ${events.length}건</div>`;
+    events.forEach(e=>{
+      const date=e.date?e.date.slice(5):'';
+      const done=e.is_done==1;
+      html+=`<div class="row" onclick="location.href='/calendar/${encodeURIComponent(e.event_id)}'">
+        <span class="badge badge-blue">${h(date)}</span>
+        ${e.time?`<span class="badge badge-gray">${h(e.time)}</span>`:''}
+        <span class="title-lnk" style="${done?'text-decoration:line-through;opacity:.5':''}">${h(e.title)}</span>
+        ${done?`<span class="badge badge-green">완료</span>`:''}
+      </div>`;
+    });
+    html+=`</div>`;
+  }
+
+  // 할일
+  if((curTab==='all'||curTab==='tasks')&&tasks.length){
+    html+=`<div class="card"><div class="card-hd">✅ 할일 ${tasks.length}건</div>`;
+    tasks.forEach(t=>{
+      const done=t.status==='completed';
+      html+=`<div class="row" onclick="location.href='/tasks/${encodeURIComponent(t.task_id)}'">
+        <span class="badge ${done?'badge-gray':'badge-red'}">${done?'완료':'미완'}</span>
+        ${t.due_date?`<span class="badge badge-yellow">${t.due_date.slice(5)}</span>`:''}
+        <span class="title-lnk" style="${done?'text-decoration:line-through;opacity:.5':''}">${h(t.title)}</span>
+        ${t.list_name?`<span class="badge badge-gray">${h(t.list_name)}</span>`:''}
+      </div>`;
+    });
+    html+=`</div>`;
+  }
+
+  area.innerHTML=html;
+}
+
+function getContactInfo(){
+    const contacts=lastData.contacts||[];
+    const ids=[...selectedIds];
+    if(!ids.length) return null;
+    return contacts.find(c=>c.contact_id===ids[0])||null;
+}
+function buildTitle(ct){ return [ct.name,ct.company].filter(Boolean).join(' / '); }
+function buildDesc(ct){
+    const base='https://ggcrm.duckdns.org';
+    const lines=[];
+    if(ct.name) lines.push('이름: '+ct.name);
+    if(ct.company) lines.push('회사: '+ct.company);
+    if(ct.phones&&ct.phones.length) lines.push('전화: '+ct.phones.join(', '));
+    if(ct.emails&&ct.emails.length) lines.push('메일: '+ct.emails.join(', '));
+    lines.push('주소록: '+base+'/contacts/'+encodeURIComponent(ct.contact_id));
+    return lines.join('\n');
+}
+function goEventFromSearch(){
+    if(!selectedIds.size){alert('연락처를 선택해주세요.');return;}
+    const ct=getContactInfo();
+    const now=new Date();
+    const min=now.getMinutes();
+    const rounded=min<30?30:60;
+    now.setMinutes(rounded,0,0);
+    if(rounded===60){now.setHours(now.getHours()+1);now.setMinutes(0);}
+    const pad=n=>String(n).padStart(2,'0');
+    const today=now.getFullYear()+'-'+pad(now.getMonth()+1)+'-'+pad(now.getDate());
+    const st=pad(now.getHours())+':'+pad(now.getMinutes());
+    const end=new Date(now.getTime()+60*60*1000);
+    const et=pad(end.getHours())+':'+pad(end.getMinutes());
+    const params=new URLSearchParams();
+    if(ct){params.set('title',buildTitle(ct));params.set('memo',buildDesc(ct));}
+    params.set('account','good2340@gmail.com');params.set('date',today);params.set('start_time',st);params.set('end_time',et);
+    location.href='/input/event?'+params.toString();
+}
+function goTaskFromSearch(){
+    if(!selectedIds.size){alert('연락처를 선택해주세요.');return;}
+    const ct=getContactInfo();
+    const now=new Date();
+    const pad=n=>String(n).padStart(2,'0');
+    const today=now.getFullYear()+'-'+pad(now.getMonth()+1)+'-'+pad(now.getDate());
+    const params=new URLSearchParams();
+    if(ct){params.set('title',buildTitle(ct));params.set('memo',buildDesc(ct));}
+    params.set('account','good2340@gmail.com');params.set('date',today);
+    location.href='/input/task?'+params.toString();
+}
+
+// 초기 검색 (q 파라미터 있을 때)
+if(inp.value){
+  clearBtn.style.display='block';
+  doSearch(inp.value);
+}
+</script>
+</body>
+</html>
+<!-- v1.0.0 (2026-06-06) pd_search.html 신설
+v1.1.0 (2026-06-07) 체크박스 추가, 병합/삭제/공유 버튼 검색창 하단 고정 -->

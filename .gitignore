@@ -1,0 +1,15 @@
+__pycache__/
+*.pyc
+*.pyo
+ggcrm.db
+app.log
+client_secret.json
+uploads/
+pd.db
+pd.db-shm
+pd.db-wal
+*.db-shm
+*.db-wal
+cron.log
+pd.log
+ggcrm*
